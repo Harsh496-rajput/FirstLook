@@ -42,6 +42,10 @@ Open http://localhost:8080. The initial Vite example is a dated, minimized snaps
 - Source text is held in browser memory during the session, never executed, and not sent to an AI provider. JSON export contains summarized metadata, not inspected source code.
 - FirstLook does not write to GitHub. The bundled example data originates from the public [vitejs/vite](https://github.com/vitejs/vite) repository; all marks belong to their respective owners.
 
+## Open-source contributions
+
+- [First Contributions PR #131046](https://github.com/firstcontributions/first-contributions/pull/131046) — Added Harsh Raj's GitHub profile to the contributors list. **Merged**.
+
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [ROADMAP.md](ROADMAP.md). Open an issue with clear reproduction steps for significant changes; focused PRs, real tests, documentation, accessibility and provider improvements are welcome.
