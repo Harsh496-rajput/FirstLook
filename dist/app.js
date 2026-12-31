@@ -43,7 +43,17 @@ function renderHero(){
  const m=data.meta;$('#repoHero').hidden=false;$('#repoHero').className='repohero';
  $('#repoHero').innerHTML=avatar(m.owner?.avatar_url,m.owner?.login).replace('class="avatar"','class="repo-hero-avatar"')+'<div class="repo-copy"><h2><span>'+esc(m.owner?.login)+'/</span>'+esc(m.name)+'</h2><p class="repo-description">'+esc(m.description||'No repository description provided.')+'</p><div class="hero-meta"><span class="pill">'+esc(m.default_branch||'Unknown branch')+'</span><span class="pill">'+esc(m.license?.spdx_id||'License not detected')+'</span><span class="pill">'+(m.archived?'Archived':'Public')+'</span><span class="pill">Updated '+esc(dateOf(m.updated_at))+'</span></div></div><div class="hero-action">'+anchor(m.html_url,'View on GitHub')+'</div>';
 }
-function switchView(name){if(!views[name])return;view=name;filter='all';$('#crumb').textContent=views[name];$('#mobileNav').value=name;$$('.nav').forEach(b=>b.classList.toggle('active',b.dataset.view===name));render();if(data&&isAdvanced(name))startAdvanced(data,name)}
+function switchView(name){
+ if(!views[name])return;
+ view=name;filter='all';$('#crumb').textContent=views[name];$('#mobileNav').value=name;
+ $$('.nav').forEach(b=>{
+  const current=b.dataset.view===name;
+  b.classList.toggle('active',current);
+  if(current)b.setAttribute('aria-current','page');
+  else b.removeAttribute('aria-current');
+ });
+ render();if(data&&isAdvanced(name))startAdvanced(data,name)
+}
 function table(headers,rows){return '<div class="table-scroll"><table class="table"><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>'}
 function chart(days=30){const bins=daySeries(data.commits,days,new Date(data.fetchedAt));const max=Math.max(1,...bins.map(b=>b.count));const total=bins.reduce((s,b)=>s+b.count,0);return '<div class="chart" aria-label="'+esc(total+' sampled commits in '+days+' days')+'">'+bins.map(b=>'<div class="baritem" title="'+esc(b.date+': '+b.count+' sampled commits')+'"><div class="bar" style="height:'+Math.max(1,b.count/max*100)+'%"></div></div>').join('')+'</div><div class="chart-labels"><span>'+esc(bins[0].date)+'</span><span>'+esc(bins.at(-1).date)+'</span></div><p class="source-note">'+total+' observed commits in selected window; only latest '+asList(data.commits).length+' commits loaded. Older days may be undercounted.</p>'}
 function languages(){const l=languageStats(data.languages);if(!l.length)return empty(fallback('languages'));return '<div class="stack">'+l.map((x,i)=>'<div title="'+esc(x.name+' '+x.percent.toFixed(1)+'%')+'" style="width:'+x.percent+'%;background:'+colors[i%colors.length]+'"></div>').join('')+'</div><div class="languages">'+l.map((x,i)=>'<div class="language"><span class="swatch" style="background:'+colors[i%colors.length]+'"></span>'+esc(x.name)+'<span>'+x.percent.toFixed(1)+'%</span></div>').join('')+'</div>'}

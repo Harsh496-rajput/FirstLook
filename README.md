@@ -26,6 +26,12 @@ npm run dev
 
 Open http://localhost:8080. The initial Vite example is a dated, minimized snapshot of public GitHub metadata. Click **Analyze repository** to fetch fresh data.
 
+### Check workspace navigation
+
+1. Open the example at desktop width. Only Overview should have a thick leading border and `aria-current="page"`.
+2. Tab to Activity and press Enter. Check that focus stays on Activity, the breadcrumb changes, and only Activity is current.
+3. At 700 px or narrower, use Explore to select Structure. Widen the page and check that only Structure is current. Press Space on Overview to return.
+
 ### Check the activity calendar
 
 1. Open **Activity** in the example. Tab from **90 days** to the latest day in the calendar. If Tab skips controls on macOS, try Option+Tab.
