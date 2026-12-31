@@ -43,20 +43,26 @@ export function pickScanFiles(files,limit=12){
 }
 export function summarizeReadme(text){
  if(!text)return {headings:[],intro:''};
- const lines=String(text).split(/\r?\n/);let inFence=false,headings=[],paragraph=[];
- for(const line of lines){if(/^\s*```|^\s*~~~/.test(line)){inFence=!inFence;continue}if(inFence)continue;
-  const m=line.match(/^#{1,4}\s+(.+?)\s*#*$/);if(m){headings.push(m[1]);if(paragraph.length)break;continue}
+ const lines=String(text).split(/\r?\n/),prose=[];
+ let fence=null;
+ for(const line of lines){
+  const marker=line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+  if(fence){
+   if(marker&&marker[1][0]===fence[0]&&marker[1].length>=fence.length&&/^[ \t]*$/.test(marker[2]))fence=null;
+   continue;
+  }
+  if(marker&&(marker[1][0]!=='`'||!marker[2].includes('`'))){fence=marker[1];continue}
+  prose.push(line);
+ }
+ const paragraph=[];
+ for(const line of prose){
+  const m=line.match(/^#{1,4}\s+(.+?)\s*#*$/);if(m){if(paragraph.length)break;continue}
   if(!line.trim()){if(paragraph.length)break;continue}
   if(/^\s*(?:[<!\[|>]|[-*]\s|\d+\.\s)/.test(line)||/!\[/.test(line))continue;
   paragraph.push(line.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*_`]/g,''));
   if(paragraph.join(' ').length>400)break;
  }
- let fence=false;const all=[];
- for(const l of lines){
-  if(/^\s*```|^\s*~~~/.test(l)){fence=!fence;continue}
-  if(fence)continue;
-  if(/^#{1,4}\s+/.test(l)){all.push(l.replace(/^#{1,4}\s+/,'').trim());if(all.length>=12)break}
- }
+ const all=prose.filter(l=>/^#{1,4}\s+/.test(l)).map(l=>l.replace(/^#{1,4}\s+/,'').trim()).slice(0,12);
  return {headings:all,intro:paragraph.join(' ').trim().slice(0,420)};
 }
 export function documentedFlow(text){
