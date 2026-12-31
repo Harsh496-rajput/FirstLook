@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101512"><title>FirstLook — Repository intelligence</title><meta name="description" content="Understand public GitHub repositories, engineering activity, and contribution opportunities."><link rel="stylesheet" href="styles.css"><script type="module" src="app.js"></script></head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<a class="brand" href="./" aria-label="FirstLook home"><span class="brandmark">◈</span><span>firstlook<span class="period">.</span><small>REPOSITORY INTELLIGENCE</small></span></a>
+<div class="workspace"><small>WORKSPACE</small><div id="sideRepo"><span class="repoicon">▣</span> Select a repository</div></div>
+<nav aria-label="Workspace navigation">
+<button class="nav active" data-view="overview"><span>▦</span> Overview</button>
+<button class="nav" data-view="tour"><span>◫</span> Codebase Tour</button>
+<button class="nav" data-view="impact"><span>⊞</span> Change Impact</button>
+<button class="nav" data-view="memory"><span>◷</span> Project Memory</button>
+<button class="nav" data-view="activity"><span>⌁</span> Activity</button>
+<button class="nav" data-view="people"><span>◉</span> Contributors</button>
+<button class="nav" data-view="work"><span>◇</span> Issues &amp; PRs</button>
+<button class="nav" data-view="files"><span>▤</span> Structure</button>
+<button class="nav" data-view="releases"><span>⬡</span> Releases</button>
+<button class="nav" data-view="contribute"><span>⊕</span> Contribution map</button>
+</nav>
+<div class="sidebar-foot"><span class="live-dot"></span> GitHub public API <small>Read-only · No login required</small><div class="version">FIRSTLOOK / v0.2.0</div></div>
+</aside>
+<main>
+<header class="topbar"><div class="crumb">Workspace <span>/</span> <strong id="crumb">Overview</strong></div><button class="button quiet" id="theme" type="button" aria-label="Toggle light and dark mode">◐ Theme</button><button class="button quiet" id="export" disabled>↓ Export JSON</button></header>
+<div class="container">
+<section class="intro"><div><p class="eyebrow">DEVELOPER WORKSPACE</p><h1>Understand any repository<span class="period">.</span></h1><p>From first commit to current engineering work. Inspect a public GitHub repository in one place.</p></div><span class="badge">OPEN SOURCE · PREVIEW</span></section>
+<form id="repoForm" class="repo-form"><label for="repoInput">Repository URL or owner/name</label><div class="input-row"><span class="search-icon">⌕</span><input id="repoInput" placeholder="github.com/owner/repository" autocomplete="off" spellcheck="false" required><button class="button primary" type="submit">Analyze repository</button></div><div class="examples"><span>Try:</span> <button type="button" data-example="vitejs/vite">vitejs/vite</button><button type="button" data-example="expressjs/express">expressjs/express</button><button type="button" data-example="octocat/Hello-World">octocat/Hello-World</button></div></form>
+<div id="status" role="status" aria-live="polite">Loading example snapshot…</div>
+<section id="repoHero" hidden></section>
+<div id="tabsMobile"><label for="mobileNav">Explore</label><select id="mobileNav"><option value="overview">Overview</option><option value="tour">Codebase Tour</option><option value="impact">Change Impact</option><option value="memory">Project Memory</option><option value="activity">Activity</option><option value="people">Contributors</option><option value="work">Issues &amp; PRs</option><option value="files">Structure</option><option value="releases">Releases</option><option value="contribute">Contribution map</option></select></div>
+<section id="view" aria-live="polite"><div class="skeleton"><span></span><span></span><span></span></div></section>
+<footer>FirstLook · Public data from GitHub REST API · Results are bounded samples, not a complete repository audit.</footer>
+</div>
+</main>
+</div></body></html>

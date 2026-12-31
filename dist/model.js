@@ -1,0 +1,35 @@
+export function parseRepo(value){
+ let s=String(value||'').trim().replace(/\/$/,'');
+ if(/^https?:\/\//i.test(s)||/^github\.com\//i.test(s)){
+  const u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);
+  if(u.hostname.toLowerCase()!=='github.com'||u.username||u.password||u.port||u.search||u.hash)throw Error('Enter a public GitHub repository URL.');
+  s=u.pathname.replace(/^\//,'').replace(/\/$/,'');
+ }
+ s=s.replace(/\.git$/,'');
+ const parts=s.split('/');
+ if(parts.length!==2||!parts.every(p=>/^[a-zA-Z0-9_.-]+$/.test(p)&&p!=='.'&&p!=='..'))throw Error('Enter owner/repository, for example vitejs/vite.');
+ return parts.join('/');
+}
+export const asList=x=>Array.isArray(x)?x:[];
+export const compact=n=>new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(Number(n)||0);
+export const dateOf=v=>{if(!v)return 'Unknown';const d=new Date(v);return Number.isNaN(d.valueOf())?'Unknown':new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(d)};
+export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export const safeLink=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['github.com','avatars.githubusercontent.com'].includes(u.hostname)&&!u.username&&!u.password?u.href:'#'}catch{return '#'}};
+export function daySeries(commits,days=30,reference=new Date()){
+ const today=new Date(reference);today.setUTCHours(0,0,0,0);const start=new Date(today);start.setUTCDate(today.getUTCDate()-days+1);
+ const bins=Array.from({length:days},(_,i)=>{const day=new Date(start);day.setUTCDate(start.getUTCDate()+i);return{date:day.toISOString().slice(0,10),count:0}});
+ const map=new Map(bins.map(b=>[b.date,b]));
+ for(const c of asList(commits)){const v=c.commit?.author?.date||c.commit?.committer?.date,day=typeof v==='string'?v.slice(0,10):'';if(map.has(day))map.get(day).count++}
+ return bins;
+}
+export function median(values){const a=values.filter(Number.isFinite).sort((a,b)=>a-b);if(!a.length)return null;return(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2}
+export function prStats(pulls){const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at),times=closed.map(p=>(new Date(p.closed_at)-new Date(p.created_at))/86400000).filter(v=>v>=0);return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)}}
+export function issueStats(issues){const a=asList(issues).filter(i=>!i.pull_request);return{count:a.length,starter:a.filter(isStarter).length,unassigned:a.filter(i=>!i.assignees?.length).length}}
+export function isStarter(i){return asList(i.labels).some(l=>['good first issue','help wanted','beginner','first-timers-only'].includes(String(l.name||l).toLowerCase()))}
+export function languageStats(langs){const pairs=Object.entries(langs&&typeof langs==='object'&&!Array.isArray(langs)?langs:{}).filter(([,v])=>Number.isFinite(v)&&v>0).sort((a,b)=>b[1]-a[1]);const total=pairs.reduce((s,[,v])=>s+v,0);return pairs.map(([name,bytes])=>({name,bytes,percent:bytes/total*100}))}
+export function rootChecks(items){const names=asList(items).map(i=>String(i.name).toLowerCase());return[
+ {label:'README',match:names.some(n=>/^readme(\.|$)/.test(n)),detail:'Main documentation'},
+ {label:'License',match:names.some(n=>/^(license|licence|copying)(\.|$)/.test(n)),detail:'Open-source usage terms'},
+ {label:'Contribution guide',match:names.some(n=>/^contributing(\.|$)/.test(n)),detail:'How to contribute'},
+ {label:'Code of conduct',match:names.some(n=>/^code_of_conduct(\.|$)/.test(n)),detail:'Community standards'},
+ {label:'.github folder',match:names.includes('.github'),detail:'Potential workflows or issue templates'}]}

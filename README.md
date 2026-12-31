@@ -1,2 +1,45 @@
 # FirstLook
-Understand any GitHub repository with codebase tours, change impact analysis, project memory, and contribution insights.
+
+**Understand a repository before changing it.**
+
+FirstLook is an independent, read-only, open-source GitHub repository intelligence dashboard. Paste a public repository URL or `owner/repository` and explore a codebase, inspect sampled dependencies, and trace its engineering history. It is designed for both experienced developers and new contributors.
+
+## What FirstLook adds beyond a repository page
+
+| Feature | What it does |
+| --- | --- |
+| **Codebase Tour** | Indexes the Git tree, samples real files, summarizes README/manifest signals, highlights likely entry points, groups architecture paths, and locates feature keywords in indexed paths and sampled source text. |
+| **Change Impact** | Select a file or folder to inspect resolved local references, incoming references from sampled peers, test candidates, nearby files, documentation, and review considerations. |
+| **Project Memory** | Classifies sampled commit titles by feature, fix, performance, refactor, documentation, tests, CI, release, and other changes; incorporates published release notes in a searchable timeline. |
+| **Repository dashboard** | Commit activity and heatmap, contributors, language breakdown, issue/PR sample metrics, file browser, releases, contribution readiness, and JSON report export. |
+
+Each inspected reference links to the actual GitHub path or line; heuristics and partial data are explicitly labelled.
+
+## Run locally
+
+Requires Node.js 18+; no dependencies, API keys, AI APIs, account, database, or build step.
+
+```sh
+npm test
+npm run dev
+```
+
+Open http://localhost:8080. The initial Vite example is a dated, minimized snapshot of public GitHub metadata. Click **Analyze repository** to fetch fresh data.
+
+## Data coverage and limitations
+
+- GitHub public REST API: the browser's unauthenticated requests are rate-limited; failures remain visible. Private repos are unsupported.
+- Metadata such as stars/forks is repo-level. Activity/issue/PR metrics are bounded samples: 100 commits, 50 recently updated open issue/PR records, 30 recent PRs, 30 contributors, 10 releases. No claim of a complete audit or engineer performance ranking.
+- Tree index: up to 12,000 filtered paths; a truncated response or root-only fallback is shown. Initial source reads are limited to 12 selected files, plus up to 7 relevant peers for a selected impact path, and 30 source requests per repository session. Large, binary, generated and conventionally sensitive files are not scanned.
+- Tour architecture groups and test candidates are filename-based hypotheses. Textual relative references are resolved against actual indexed paths; aliases, dynamic references, nonrelative imports, generated code, and runtime behavior may be missed. **Not a compiler, security scanner, or exhaustive impact graph.**
+- Project Memory classifies actual commit titles through deterministic rules, and quotes short published release notes; it doesn't invent details from commits or pretend to understand full diffs.
+- Source text is held in browser memory during the session, never executed, and not sent to an AI provider. JSON export contains summarized metadata, not inspected source code.
+- FirstLook does not write to GitHub. The bundled example data originates from the public [vitejs/vite](https://github.com/vitejs/vite) repository; all marks belong to their respective owners.
+
+## Contributing
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [ROADMAP.md](ROADMAP.md). Open an issue with clear reproduction steps for significant changes; focused PRs, real tests, documentation, accessibility and provider improvements are welcome.
+
+## License
+
+[MIT](LICENSE) © 2026 Harsh Raj. FirstLook is independent and not affiliated with GitHub. The third-party repository metadata in the example snapshot is included for demonstration and is not a claim of ownership or relicensing of third-party content.
