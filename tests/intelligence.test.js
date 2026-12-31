@@ -27,3 +27,12 @@ test('search returns paths and cited text lines',()=>{const hits=featureSearch('
 test('documented request flow has heading and source line',()=>{const flows=documentedFlow('# Project\n\n## Architecture\n- Entry calls the API\n- API validates input\n## Other\nUnrelated');assert.equal(flows[0].line,3);assert.deepEqual(flows[0].lines,['Entry calls the API','API validates input'])});
 
 test('documented Mermaid flow maps named nodes and sequence actions',()=>{const md='## Architecture\n```mermaid\nflowchart TD\nA["React UI"] --> B\nB["API"] --> C\nC["Storage"]\n```\n## Request flow\n```mermaid\nparticipant UI as Frontend\nparticipant API as Backend\nUI->>API: Send request\n```';const flows=documentedFlow(md);assert.deepEqual(flows[0].lines,['React UI → API','API → Storage']);assert.deepEqual(flows[1].lines,['Frontend → Backend — Send request'])});
+
+test('readme summary tracks marker type and opening fence length',()=>{
+ const md=['# Demo','', 'Intro text.','','````markdown','~~~','# hidden tilde','~~~','```','# hidden short backtick','```','```` trailing text','# still hidden','`````  ','## Real'].join('\n');
+ const r=summarizeReadme(md);assert.deepEqual(r.headings,['Demo','Real']);assert.equal(r.intro,'Intro text.');
+});
+test('readme summary skips an unterminated tilde fence',()=>{
+ const md=['# Demo','','~~~markdown','```','# hidden backtick','```','~~','# hidden short tilde'].join('\n');
+ assert.deepEqual(summarizeReadme(md).headings,['Demo']);assert.equal(summarizeReadme(md).intro,'');
+});
