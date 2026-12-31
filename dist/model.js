@@ -32,6 +32,17 @@ export function median(values){const a=values.filter(Number.isFinite).sort((a,b)
 export function prStats(pulls){const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at),times=closed.map(p=>(new Date(p.closed_at)-new Date(p.created_at))/86400000).filter(v=>v>=0);return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)}}
 export function issueStats(issues){const a=asList(issues).filter(i=>!i.pull_request);return{count:a.length,starter:a.filter(isStarter).length,unassigned:a.filter(i=>!i.assignees?.length).length}}
 export function isStarter(i){return asList(i.labels).some(l=>['good first issue','help wanted','beginner','first-timers-only'].includes(String(l.name||l).toLowerCase()))}
+export function selectSampleIssues(issues,filter,query){
+ const term=query.trim().toLowerCase();
+ const number=/^#?\d+$/.test(term)?Number(term.replace(/^#/,'')):null;
+ return asList(issues).filter(issue=>{
+  if(issue.pull_request)return false;
+  if(filter==='starter'&&!isStarter(issue))return false;
+  if(filter==='unassigned'&&issue.assignees?.length)return false;
+  if(number!==null)return issue.number===number;
+  return String(issue.title??'').toLowerCase().includes(term);
+ });
+}
 export function languageStats(langs){const pairs=Object.entries(langs&&typeof langs==='object'&&!Array.isArray(langs)?langs:{}).filter(([,v])=>Number.isFinite(v)&&v>0).sort((a,b)=>b[1]-a[1]);const total=pairs.reduce((s,[,v])=>s+v,0);return pairs.map(([name,bytes])=>({name,bytes,percent:bytes/total*100}))}
 export function rootChecks(items){const names=asList(items).map(i=>String(i.name).toLowerCase());return[
  {label:'README',match:names.some(n=>/^readme(\.|$)/.test(n)),detail:'Main documentation'},

@@ -1,10 +1,25 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,languageStats,rootChecks,compact} from '../dist/model.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,compact} from '../dist/model.js';
 test('valid repo input',()=>{assert.equal(parseRepo('https://github.com/vitejs/vite/'),'vitejs/vite');assert.equal(parseRepo('owner/my.repo.git'),'owner/my.repo')});
 test('reject malformed and spoofed URLs',()=>{for(const v of ['https://evil.com/a/b','https://github.com.evil.com/a/b','github.com/a/b/issues','a/..','a/b/c','https://github.com/a/b?x=1','https://evil@github.com/a/b'])assert.throws(()=>parseRepo(v))});
 test('safe rendering',()=>{assert.equal(esc('<img onerror="x">'),'&lt;img onerror=&quot;x&quot;&gt;');assert.equal(safeLink('javascript:alert(1)'),'#');assert.equal(safeLink('https://github.com/a/b'),'https://github.com/a/b')});
 test('UTC bins including empty days',()=>{const s=daySeries([{commit:{author:{date:'2026-12-31T12:00:00Z'}}}],3,new Date('2026-12-31T14:00:00Z'));assert.deepEqual(s.map(b=>b.count),[0,0,1])});
 test('PR counts and median',()=>{const p=prStats([{state:'open'},{state:'closed',created_at:'2026-12-29T00:00Z',closed_at:'2026-12-31T00:00Z',merged_at:'2026-12-31T00:00Z'}]);assert.equal(p.open,1);assert.equal(p.merged,1);assert.equal(p.medianDays,2);assert.equal(median([1,2,3,4]),2.5);assert.equal(median([]),null)});
 test('issues exclude PRs',()=>{const v=issueStats([{labels:[{name:'good first issue'}],assignees:[]},{pull_request:{},labels:[]}]);assert.deepEqual(v,{count:1,starter:1,unassigned:1})});
+test('sample issue search combines titles and issue numbers with the existing filters',()=>{
+ const issue={number:123,title:'Fix the parser',labels:[{name:'good first issue'}],assignees:[]};
+ const assigned={number:1234,title:'Improve parser help',labels:[],assignees:[{login:'example'}]};
+ const pull={number:124,title:'Parser PR',pull_request:{},labels:[],assignees:[]};
+ const sample=[issue,assigned,pull];
+ assert.deepEqual(selectSampleIssues(sample,'all','  PARSER '),[issue,assigned]);
+ assert.deepEqual(selectSampleIssues(sample,'starter','parser'),[issue]);
+ assert.deepEqual(selectSampleIssues(sample,'unassigned','parser'),[issue]);
+ assert.deepEqual(selectSampleIssues(sample,'all','123'),[issue]);
+ assert.deepEqual(selectSampleIssues(sample,'all','#123'),[issue]);
+ assert.deepEqual(selectSampleIssues(sample,'all','124'),[]);
+ assert.deepEqual(selectSampleIssues(sample,'starter',''),[issue]);
+ assert.deepEqual(selectSampleIssues(sample,'all',''),[issue,assigned]);
+ assert.deepEqual(selectSampleIssues(null,'all','parser'),[]);
+});
 test('language shares',()=>{assert.deepEqual(languageStats({JS:75,CSS:25}).map(v=>v.percent),[75,25]);assert.deepEqual(languageStats(null),[])});
 test('root signals explicit',()=>{const a=rootChecks([{name:'README.md'},{name:'LICENSE'},{name:'.github'}]);assert.equal(a.filter(v=>v.match).length,3);assert.equal(a.find(v=>v.label==='Contribution guide').match,false)});
 
