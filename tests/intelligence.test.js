@@ -4,6 +4,19 @@ const files=['README.md','package.json','src/index.ts','src/service.ts','src/api
 test('exclude secrets and generated output',()=>{assert.equal(cleanTree(files).length,8);assert.equal(isScannable(files[8]),false);assert.equal(isScannable({...files[0],size:200000}),false)});
 test('classification identifies useful layers',()=>{assert.equal(roleFor('src/index.ts'),'Entry points');assert.equal(roleFor('src/api/routes.ts'),'API & routes');assert.equal(roleFor('src/service.test.ts'),'Tests');assert.ok(pickScanFiles(cleanTree(files)).includes('src/index.ts'))});
 test('readme markdown summary',()=>{const r=summarizeReadme('# Demo\n\nA simple tool for testing.\n\n## Setup\nRun npm test');assert.equal(r.intro,'A simple tool for testing.');assert.ok(r.headings.includes('Setup'))});
+test('readme summary excludes headings inside backtick and tilde fences',()=>{
+ const many=Array.from({length:14},(_,i)=>`## Section ${i+1}`).join('\n');
+ const md=['# Demo','','Intro text.','','```sh','# install','## fake backtick heading','```','','~~~bash','# tilde comment','### fake tilde heading','~~~','','## Real After Fence',many].join('\n');
+ const r=summarizeReadme(md);
+ assert.equal(r.intro,'Intro text.');
+ assert.equal(r.headings.length,12);
+ assert.equal(r.headings[0],'Demo');
+ assert.equal(r.headings[1],'Real After Fence');
+ assert.ok(!r.headings.includes('install'));
+ assert.ok(!r.headings.includes('fake backtick heading'));
+ assert.ok(!r.headings.includes('tilde comment'));
+ assert.ok(!r.headings.includes('fake tilde heading'));
+});
 test('manifest evidence and no execution',()=>{const m=readManifest(JSON.stringify({main:'src/index.ts',scripts:{test:'node --test'},dependencies:{express:'1'}}));assert.deepEqual(m.entry,['src/index.ts']);assert.deepEqual(m.scripts,['test']);assert.deepEqual(m.dependencies,['express'])});
 test('relative references resolve actual tree paths',()=>{const p=cleanTree(files).map(f=>f.path);const x=staticReferences("import {foo} from './service.js';\nconst x = require('./util');\nimport x from 'external';",'src/index.ts',p);assert.deepEqual(x.map(v=>v.target),['src/service.ts','src/util.ts']);assert.equal(x[0].line,1)});
 test('impact has outbound, incoming and plausible tests',()=>{const sources={'src/index.ts':"import './service';",'src/service.ts':"import './util';"};const v=impactFor('src/service.ts',cleanTree(files),sources);assert.equal(v.inbound[0].source,'src/index.ts');assert.equal(v.outbound[0].target,'src/util.ts');assert.ok(v.related.includes('src/service.test.ts'));assert.equal(v.checked,2);assert.ok(peerCandidates('src/service.ts',files).includes('src/index.ts'))});

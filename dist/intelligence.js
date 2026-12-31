@@ -51,7 +51,12 @@ export function summarizeReadme(text){
   paragraph.push(line.replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/[*_`]/g,''));
   if(paragraph.join(' ').length>400)break;
  }
- const all=lines.filter(l=>/^#{1,4}\s+/.test(l)).map(l=>l.replace(/^#{1,4}\s+/,'').trim()).slice(0,12);
+ let fence=false;const all=[];
+ for(const l of lines){
+  if(/^\s*```|^\s*~~~/.test(l)){fence=!fence;continue}
+  if(fence)continue;
+  if(/^#{1,4}\s+/.test(l)){all.push(l.replace(/^#{1,4}\s+/,'').trim());if(all.length>=12)break}
+ }
  return {headings:all,intro:paragraph.join(' ').trim().slice(0,420)};
 }
 export function documentedFlow(text){
