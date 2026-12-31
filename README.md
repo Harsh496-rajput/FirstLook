@@ -26,6 +26,12 @@ npm run dev
 
 Open http://localhost:8080. The initial Vite example is a dated, minimized snapshot of public GitHub metadata. Click **Analyze repository** to fetch fresh data.
 
+### Check the activity calendar
+
+1. Open **Activity** in the example. Tab from **90 days** to the latest day in the calendar. If Tab skips controls on macOS, try Option+Tab.
+2. Press Left or Right to select the previous or next day. Check that the focus ring moves and the UTC date and sampled commit count below the calendar match the selected day's accessible name. Include a day with zero sampled commits.
+3. Tab once to leave the calendar. Repeat at a 320 px viewport with reduced motion enabled. Check that the calendar fits and tapping a day updates the same summary.
+
 ## Data coverage and limitations
 
 - GitHub public REST API: the browser's unauthenticated requests are rate-limited; failures remain visible. Private repos are unsupported.
