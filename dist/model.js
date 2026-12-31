@@ -11,7 +11,13 @@ export function parseRepo(value){
  return parts.join('/');
 }
 export const asList=x=>Array.isArray(x)?x:[];
-export const compact=n=>new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(Number(n)||0);
+export const compact=n=>{
+ if(n===null||n===undefined||(typeof n==='string'&&!n.trim()))return '—';
+ if(typeof n!=='number'&&typeof n!=='string')return '—';
+ const value=Number(n);
+ if(!Number.isFinite(value)||value<0)return '—';
+ return new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(value);
+};
 export const dateOf=v=>{if(!v)return 'Unknown';const d=new Date(v);return Number.isNaN(d.valueOf())?'Unknown':new Intl.DateTimeFormat('en',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(d)};
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const safeLink=v=>{try{const u=new URL(v);return u.protocol==='https:'&&['github.com','avatars.githubusercontent.com'].includes(u.hostname)&&!u.username&&!u.password?u.href:'#'}catch{return '#'}};

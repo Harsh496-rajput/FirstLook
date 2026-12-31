@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,languageStats,rootChecks} from '../dist/model.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,languageStats,rootChecks,compact} from '../dist/model.js';
 test('valid repo input',()=>{assert.equal(parseRepo('https://github.com/vitejs/vite/'),'vitejs/vite');assert.equal(parseRepo('owner/my.repo.git'),'owner/my.repo')});
 test('reject malformed and spoofed URLs',()=>{for(const v of ['https://evil.com/a/b','https://github.com.evil.com/a/b','github.com/a/b/issues','a/..','a/b/c','https://github.com/a/b?x=1','https://evil@github.com/a/b'])assert.throws(()=>parseRepo(v))});
 test('safe rendering',()=>{assert.equal(esc('<img onerror="x">'),'&lt;img onerror=&quot;x&quot;&gt;');assert.equal(safeLink('javascript:alert(1)'),'#');assert.equal(safeLink('https://github.com/a/b'),'https://github.com/a/b')});
@@ -7,3 +7,6 @@ test('PR counts and median',()=>{const p=prStats([{state:'open'},{state:'closed'
 test('issues exclude PRs',()=>{const v=issueStats([{labels:[{name:'good first issue'}],assignees:[]},{pull_request:{},labels:[]}]);assert.deepEqual(v,{count:1,starter:1,unassigned:1})});
 test('language shares',()=>{assert.deepEqual(languageStats({JS:75,CSS:25}).map(v=>v.percent),[75,25]);assert.deepEqual(languageStats(null),[])});
 test('root signals explicit',()=>{const a=rootChecks([{name:'README.md'},{name:'LICENSE'},{name:'.github'}]);assert.equal(a.filter(v=>v.match).length,3);assert.equal(a.find(v=>v.label==='Contribution guide').match,false)});
+
+test('compact count formatting preserves zero and abbreviates positive values',()=>{assert.equal(compact(0),'0');assert.equal(compact(999),'999');assert.equal(compact(1500),'1.5K');assert.equal(compact('2500'),'2.5K')});
+test('compact marks missing and invalid count values as unavailable',()=>{for(const value of [null,undefined,'','   ','not-a-number',NaN,Infinity,-1,true])assert.equal(compact(value),'—')});
