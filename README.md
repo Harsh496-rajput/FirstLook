@@ -32,6 +32,20 @@ Open http://localhost:8080. The initial Vite example is a dated, minimized snaps
 2. Press Left or Right to select the previous or next day. Check that the focus ring moves and the UTC date and sampled commit count below the calendar match the selected day's accessible name. Include a day with zero sampled commits.
 3. Tab once to leave the calendar. Repeat at a 320 px viewport with reduced motion enabled. Check that the calendar fits and tapping a day updates the same summary.
 
+### Optional browser check
+
+The regular app and `npm test` need no extra packages. For the optional smoke test, use Node 22 and install Playwright and its Chromium browser once in your checkout.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+npx playwright install chromium
+node tests/browser-smoke.mjs
+```
+
+Only setup needs downloads. The test serves local files through Playwright request interception. No running server, GitHub access or credentials are needed. It uses the bundled snapshot for Overview and Activity, a one-file mock tree for Codebase Tour, and a 404 to check that a failed lookup preserves the visible repository.
+
+Expect a success line at 1200 px and 390 px. An uncaught page exception, unexpected non-image request or failed check exits nonzero. External images are blocked.
+
 ## Data coverage and limitations
 
 - GitHub public REST API: the browser's unauthenticated requests are rate-limited; failures remain visible. Private repos are unsupported.
