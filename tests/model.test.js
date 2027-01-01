@@ -1,4 +1,25 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {buildReport,parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,compact} from '../dist/model.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {buildReport,parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,releaseCadence,compact} from '../dist/model.js';
+test('release cadence sorts stable publication times and uses only adjacent gaps',()=>{
+ const releases=[
+  {published_at:'2026-12-18T00:00:00Z'},
+  {published_at:'2026-12-02T12:00:00+02:00',prerelease:true},
+  {published_at:'2026-12-01T00:00:00Z',draft:true},
+  {published_at:'2026-12-03T00:00:00Z'},
+  {published_at:null,created_at:'2026-12-01T00:00:00Z'},
+  {published_at:'bad'},
+  {published_at:'2026-02-30T00:00:00Z'},
+  {published_at:'2026-12-05T02:00:00+02:00'}
+ ];
+ assert.deepEqual(releaseCadence(releases),{count:3,medianDays:7.5});
+ assert.equal(releases[0].published_at,'2026-12-18T00:00:00Z');
+});
+test('release cadence requires two valid stable publications and supports same-day gaps',()=>{
+ const stable={published_at:'2026-12-31T12:00:00Z'};
+ assert.deepEqual(releaseCadence(null),{count:0,medianDays:null});
+ assert.deepEqual(releaseCadence([stable,{published_at:'2026-12-31',prerelease:true}]),{count:1,medianDays:null});
+ assert.deepEqual(releaseCadence([stable,{published_at:'2026-12-31T00:00:00Z'}]),{count:2,medianDays:0.5});
+ assert.deepEqual(releaseCadence([stable,stable]),{count:2,medianDays:0});
+});
 
 test('report distinguishes empty samples from failed or missing endpoints',()=>{
  const data={meta:{full_name:'demo/repo'},snapshot:true,fetchedAt:'2026-12-31T12:00:00Z',
