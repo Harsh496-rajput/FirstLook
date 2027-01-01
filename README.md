@@ -15,6 +15,8 @@ FirstLook is an independent, read-only, open-source GitHub repository intelligen
 
 Each inspected reference links to the actual GitHub path or line; heuristics and partial data are explicitly labelled.
 
+Follow the [Vite walkthrough](docs/vite-walkthrough.md) to trace a reference and check the evidence before changing a file.
+
 ## Run locally
 
 Requires Node.js 18+; no dependencies, API keys, AI APIs, account, database, or build step.
