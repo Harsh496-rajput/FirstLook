@@ -21,6 +21,8 @@ Follow the [Vite walkthrough](docs/vite-walkthrough.md) to trace a reference and
 
 Requires Node.js 18+; no dependencies, API keys, AI APIs, account, database, or build step.
 
+Run these commands from the repository root:
+
 ```sh
 npm test
 npm run dev
