@@ -36,7 +36,7 @@ Open http://localhost:8080. The initial Vite example is a dated, minimized snaps
 
 ### Check the activity calendar
 
-1. Open **Activity** in the example. Tab from **90 days** to the latest day in the calendar. If Tab skips controls on macOS, try Option+Tab.
+1. Open **Activity** in the example. Tab from **90 days** to **Daily sampled commits**, then to the latest day in the calendar. Expand the details to read the daily UTC counts without hovering. Switch periods to check that the table follows the bars. If Tab skips controls on macOS, try Option+Tab.
 2. Press Left or Right to select the previous or next day. Check that the focus ring moves and the UTC date and sampled commit count below the calendar match the selected day's accessible name. Include a day with zero sampled commits.
 3. Tab once to leave the calendar. Repeat at a 320 px viewport with reduced motion enabled. Check that the calendar fits and tapping a day updates the same summary.
 
@@ -50,7 +50,7 @@ npx playwright install chromium
 node tests/browser-smoke.mjs
 ```
 
-Only setup needs downloads. The test serves local files through Playwright request interception. No running server, GitHub access or credentials are needed. It uses the bundled snapshot for Overview and Activity, a one-file mock tree for Codebase Tour, and a 404 to check that a failed lookup preserves the visible repository.
+Only setup needs downloads. The test serves local files through Playwright request interception. No running server, GitHub access or credentials are needed. It checks navigation, daily commit counts and issue search against the bundled snapshot. It uses a one-file mock tree for Codebase Tour and a 404 to check that a failed lookup preserves the visible repository.
 
 Expect a success line at 1200 px and 390 px. An uncaught page exception, unexpected non-image request or failed check exits nonzero. External images are blocked.
 
