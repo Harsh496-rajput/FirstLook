@@ -83,12 +83,59 @@ async function check(browser,width,mobile){
   await page.locator('#status.error').filter({hasText:'Repository not found'}).waitFor();
   assert(await page.locator('#repoHero h2').isVisible(),'Snapshot should be visible');
   assert.equal(await page.locator('#repoHero h2').innerText(),snapshot.full_name);
+
+  const first=api+'demo/folders-a',second=api+'demo/folders-b';
+  let finishOld,finishNew;
+  const oldFolder=new Promise(resolve=>{finishOld=resolve});
+  const newFolder=new Promise(resolve=>{finishNew=resolve});
+  await page.route(/^https:\/\/api\.github\.com\/repos\/demo\/folders-[ab](?:\/|$)/,async route=>{
+   const url=route.request().url();
+   for(const repo of [first,second]){
+    const name=repo.split('/').at(-1);
+    if(url===repo)return route.fulfill({json:{...snapshot,name,full_name:'demo/'+name}});
+    if(url===repo+'/contents')return route.fulfill({json:[{type:'dir',name:'src',path:'src'}]});
+    if(url===repo+'/contents/src')return route.fulfill(await (repo===first?oldFolder:newFolder));
+    if(url===repo+'/languages')return route.fulfill({json:{}});
+    if(url.startsWith(repo+'/'))return route.fulfill({json:[]});
+   }
+   return route.fallback();
+  });
+  // Simulate a transport that still completes the old request after cancellation.
+  await page.evaluate(oldUrl=>{
+   const fetch=window.fetch.bind(window);
+   window.fetch=(url,options)=>url===oldUrl?fetch(url,{...options,signal:undefined}):fetch(url,options);
+  },first+'/contents/src');
+  async function openFolder(repo){
+   await page.locator('#repoInput').fill('demo/'+repo.split('/').at(-1));
+   await page.getByRole('button',{name:'Analyze repository'}).click();
+   await page.locator('#status').filter({hasText:'Live GitHub data'}).waitFor();
+   await view('files');
+   const request=page.waitForRequest(repo+'/contents/src');
+   await page.getByRole('button',{name:'src',exact:true}).click();
+   await request;
+  }
+  await openFolder(first);
+  await openFolder(second);
+  const oldResponse=page.waitForResponse(first+'/contents/src');
+  finishOld(mobile?{status:503,json:{}}:{json:[{type:'file',name:'stale.js'}]});
+  await (await oldResponse).finished();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  assert.equal(await page.getByText('Loading directory…',{exact:true}).count(),1);
+  assert.equal(await page.locator('.crumbPath').textContent(),'demo/folders-b/');
+  assert.equal(await page.locator('#status.error').count(),0);
+  finishNew({json:[{type:'file',name:'current.js',html_url:'https://github.com/demo/folders-b/blob/main/src/current.js'}]});
+  await page.getByRole('link',{name:'current.js',exact:true}).waitFor();
+  assert.equal(await page.locator('.crumbPath').textContent(),'demo/folders-b/src');
+  assert.equal(await page.getByText('stale.js',{exact:true}).count(),0);
+  await page.getByRole('button',{name:'Parent folder'}).click();
+  assert.equal(await page.locator('.crumbPath').textContent(),'demo/folders-b/');
+  await page.getByRole('button',{name:'src',exact:true}).waitFor();
  }finally{
   await page.close();
   assert.deepEqual(errors,[],width+'px page errors: '+errors.join(', '));
   assert.deepEqual(unexpected,[],width+'px unexpected requests: '+unexpected.join(', '));
  }
- console.log(width+'px — Overview, Activity, issue search, Tour and unavailable repository passed');
+ console.log(width+'px — Overview, Activity, issue search, Tour, unavailable repository and overlapping folders passed');
 }
 
 const browser=await chromium.launch();
