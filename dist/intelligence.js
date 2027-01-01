@@ -145,6 +145,12 @@ export function classifyCommit(message){
  if(/\b(vulnerability|cve-|security patch)\b/.test(lower))return 'Security';
  if(/\b(fix|bug|regression)\b/.test(lower))return 'Fix';if(/\b(add|implement|introduce|support)\b/.test(lower))return 'Feature';if(/\b(doc|docs|readme)\b/.test(lower))return 'Docs';if(/\b(test|tests)\b/.test(lower))return 'Tests';if(/\b(release|version|bump)\b/.test(lower))return 'Release';return 'Other';
 }
+export function filterMemory(entries,kind,type,search){
+ const query=search.trim().toLowerCase();
+ return entries.filter(entry=>(kind==='all'||entry.kind===kind)
+  &&(type==='all'||entry.type===type)
+  &&entry.title.toLowerCase().includes(query));
+}
 export function projectMemory(commits,releases){
  const entries=[];for(const c of Array.isArray(commits)?commits:[]){const raw=c.commit?.message||'',title=String(raw).split(/\r?\n/)[0].slice(0,220),date=c.commit?.author?.date||c.commit?.committer?.date;if(!date||!title)continue;entries.push({type:classifyCommit(raw),title,date,url:c.html_url,author:c.author?.login||c.commit?.author?.name||'Unknown',kind:'commit'})}
  for(const r of Array.isArray(releases)?releases:[]){if(!r.published_at)continue;const notes=String(r.body||'').split(/\r?\n/).filter(l=>/^\s*[-*]\s+/.test(l)).slice(0,4).map(l=>l.replace(/^\s*[-*]\s+/,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').slice(0,260));entries.push({type:'Release',title:r.name||r.tag_name||'Release',date:r.published_at,url:r.html_url,notes,kind:'release',author:r.author?.login||'Release'})}

@@ -1,5 +1,17 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {cleanTree,isScannable,roleFor,pickScanFiles,summarizeReadme,documentedFlow,readManifest,staticReferences,impactFor,peerCandidates,classifyCommit,projectMemory,featureSearch} from '../dist/intelligence.js';
+import {cleanTree,isScannable,roleFor,pickScanFiles,summarizeReadme,documentedFlow,readManifest,staticReferences,impactFor,peerCandidates,classifyCommit,projectMemory,filterMemory,featureSearch} from '../dist/intelligence.js';
+test('timeline kind combines with title and theme without confusing release commits with published releases',()=>{
+ const date='2026-12-31T12:00:00Z';
+ const entries=projectMemory([
+  {commit:{message:'release: v1',author:{date}}},
+  {commit:{message:'fix: v1 typo',author:{date}}}
+ ],[{name:'v1',published_at:date},{name:'v2',published_at:date}]);
+ assert.deepEqual(filterMemory(entries,'commit','Release',' V1 '),[entries[0]]);
+ assert.deepEqual(filterMemory(entries,'release','Release','v1'),[entries[2]]);
+ assert.deepEqual(filterMemory(entries,'release','Fix',''),[]);
+ assert.deepEqual(filterMemory(entries,'all','all',''),entries);
+ assert.deepEqual(filterMemory(entries,'all','Release','v1'),[entries[0],entries[2]]);
+});
 const files=['README.md','package.json','src/index.ts','src/service.ts','src/api/routes.ts','src/db/model.ts','src/service.test.ts','src/util.ts','.env','dist/build.js'].map(path=>({path,type:'blob',size:200}));
 test('exclude secrets and generated output',()=>{assert.equal(cleanTree(files).length,8);assert.equal(isScannable(files[8]),false);assert.equal(isScannable({...files[0],size:200000}),false)});
 test('classification identifies useful layers',()=>{assert.equal(roleFor('src/index.ts'),'Entry points');assert.equal(roleFor('src/api/routes.ts'),'API & routes');assert.equal(roleFor('src/service.test.ts'),'Tests');assert.ok(pickScanFiles(cleanTree(files)).includes('src/index.ts'))});
