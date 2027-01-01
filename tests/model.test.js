@@ -4,6 +4,25 @@ test('reject malformed and spoofed URLs',()=>{for(const v of ['https://evil.com/
 test('safe rendering',()=>{assert.equal(esc('<img onerror="x">'),'&lt;img onerror=&quot;x&quot;&gt;');assert.equal(safeLink('javascript:alert(1)'),'#');assert.equal(safeLink('https://github.com/a/b'),'https://github.com/a/b')});
 test('UTC bins including empty days',()=>{const s=daySeries([{commit:{author:{date:'2026-12-31T12:00:00Z'}}}],3,new Date('2026-12-31T14:00:00Z'));assert.deepEqual(s.map(b=>b.count),[0,0,1])});
 test('PR counts and median',()=>{const p=prStats([{state:'open'},{state:'closed',created_at:'2026-12-29T00:00Z',closed_at:'2026-12-31T00:00Z',merged_at:'2026-12-31T00:00Z'}]);assert.equal(p.open,1);assert.equal(p.merged,1);assert.equal(p.medianDays,2);assert.equal(median([1,2,3,4]),2.5);assert.equal(median([]),null)});
+test('invalid or reversed close times do not change the median or the PR counts',()=>{
+ const start='2024-02-28T00:00:00Z',end='2024-03-01T00:00:00Z';
+ const closed=(created_at,closed_at)=>({state:'closed',created_at,closed_at});
+ const invalid=[
+  {...closed(null,end),merged_at:end},closed(start,null),closed(undefined,end),
+  closed(start,undefined),closed('not a date',end),closed(start,'bad'),
+  closed('2024-02-30T00:00:00Z',end),closed(start,'2024-02-29T25:00:00Z'),
+  closed(end,start),closed(false,end),closed(start,[]),closed(' ',end)
+ ];
+ assert.deepEqual(prStats(invalid),{total:12,closed:12,merged:1,open:0,medianDays:null});
+ const mixed=[...invalid,{state:'open'},closed(start,end),closed(end,end)];
+ assert.deepEqual(prStats(mixed),{total:15,closed:14,merged:1,open:1,medianDays:1});
+});
+test('valid PR durations include zero, fractional days and timezone offsets',()=>{
+ const created_at='2026-01-01T00:00:00Z';
+ const closed_at='2026-01-01T14:00:00+02:00';
+ assert.equal(prStats([{state:'closed',created_at,closed_at}]).medianDays,0.5);
+ assert.equal(prStats([{state:'closed',created_at,closed_at:created_at}]).medianDays,0);
+});
 test('issues exclude PRs',()=>{const v=issueStats([{labels:[{name:'good first issue'}],assignees:[]},{pull_request:{},labels:[]}]);assert.deepEqual(v,{count:1,starter:1,unassigned:1})});
 test('sample issue search combines titles and issue numbers with the existing filters',()=>{
  const issue={number:123,title:'Fix the parser',labels:[{name:'good first issue'}],assignees:[]};

@@ -29,7 +29,19 @@ export function daySeries(commits,days=30,reference=new Date()){
  return bins;
 }
 export function median(values){const a=values.filter(Number.isFinite).sort((a,b)=>a-b);if(!a.length)return null;return(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2}
-export function prStats(pulls){const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at),times=closed.map(p=>(new Date(p.closed_at)-new Date(p.created_at))/86400000).filter(v=>v>=0);return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)}}
+function prTimestamp(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value))return NaN;
+ const time=Date.parse(value);
+ if(!Number.isFinite(time))return NaN;
+ // Date.parse can roll an impossible day into the next month.
+ const day=value.slice(0,10);
+ return new Date(day).toISOString().slice(0,10)===day?time:NaN;
+}
+export function prStats(pulls){
+ const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at);
+ const times=closed.map(p=>(prTimestamp(p.closed_at)-prTimestamp(p.created_at))/86400000).filter(v=>v>=0);
+ return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)};
+}
 export function issueStats(issues){const a=asList(issues).filter(i=>!i.pull_request);return{count:a.length,starter:a.filter(isStarter).length,unassigned:a.filter(i=>!i.assignees?.length).length}}
 export function isStarter(i){return asList(i.labels).some(l=>['good first issue','help wanted','beginner','first-timers-only'].includes(String(l.name||l).toLowerCase()))}
 export function selectSampleIssues(issues,filter,query){
