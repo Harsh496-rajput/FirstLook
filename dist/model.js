@@ -29,7 +29,7 @@ export function daySeries(commits,days=30,reference=new Date()){
  return bins;
 }
 export function median(values){const a=values.filter(Number.isFinite).sort((a,b)=>a-b);if(!a.length)return null;return(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2}
-export function prStats(pulls){const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at),times=closed.map(p=>(new Date(p.closed_at)-new Date(p.created_at))/86400000).filter(v=>v>=0);return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)}}
+export function prStats(pulls){const a=asList(pulls),closed=a.filter(p=>p.state==='closed'),merged=closed.filter(p=>p.merged_at),times=closed.flatMap(p=>{if(!p.created_at||!p.closed_at)return[];const start=new Date(p.created_at).valueOf(),end=new Date(p.closed_at).valueOf();if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return[];return[(end-start)/86400000]});return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)}}
 export function issueStats(issues){const a=asList(issues).filter(i=>!i.pull_request);return{count:a.length,starter:a.filter(isStarter).length,unassigned:a.filter(i=>!i.assignees?.length).length}}
 export function isStarter(i){return asList(i.labels).some(l=>['good first issue','help wanted','beginner','first-timers-only'].includes(String(l.name||l).toLowerCase()))}
 export function selectSampleIssues(issues,filter,query){
