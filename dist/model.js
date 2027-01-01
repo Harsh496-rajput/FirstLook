@@ -56,6 +56,25 @@ export function selectSampleIssues(issues,filter,query){
  });
 }
 export function languageStats(langs){const pairs=Object.entries(langs&&typeof langs==='object'&&!Array.isArray(langs)?langs:{}).filter(([,v])=>Number.isFinite(v)&&v>0).sort((a,b)=>b[1]-a[1]);const total=pairs.reduce((s,[,v])=>s+v,0);return pairs.map(([name,bytes])=>({name,bytes,percent:bytes/total*100}))}
+export function buildReport(data){
+ const {meta,snapshot,fetchedAt,errors={}}=data;
+ const available=key=>!Object.hasOwn(errors,key)&&Array.isArray(data[key]);
+ const availability={
+  languages:!Object.hasOwn(errors,'languages')&&!!data.languages&&typeof data.languages==='object'&&!Array.isArray(data.languages),
+  pulls:available('pulls'),issues:available('issues'),commits:available('commits'),tree:available('tree')
+ };
+ return {
+  repository:meta.full_name,source:'GitHub public REST API',snapshot,fetchedAt,
+  counts:{stars:meta.stargazers_count,forks:meta.forks_count,openIssuesAndPRs:meta.open_issues_count},
+  availability,
+  languageStats:availability.languages?languageStats(data.languages):null,
+  prSample:availability.pulls?prStats(data.pulls):null,
+  issueSample:availability.issues?issueStats(data.issues):null,
+  activity:availability.commits?daySeries(data.commits,90,new Date(fetchedAt)):null,
+  rootDocumentation:availability.tree?rootChecks(data.tree):null,
+  unavailable:errors
+ };
+}
 export function rootChecks(items){const names=asList(items).map(i=>String(i.name).toLowerCase());return[
  {label:'README',match:names.some(n=>/^readme(\.|$)/.test(n)),detail:'Main documentation'},
  {label:'License',match:names.some(n=>/^(license|licence|copying)(\.|$)/.test(n)),detail:'Open-source usage terms'},

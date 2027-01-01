@@ -1,4 +1,43 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,compact} from '../dist/model.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {buildReport,parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,compact} from '../dist/model.js';
+
+test('report distinguishes empty samples from failed or missing endpoints',()=>{
+ const data={meta:{full_name:'demo/repo'},snapshot:true,fetchedAt:'2026-12-31T12:00:00Z',
+  languages:{},pulls:[],issues:[],commits:[],tree:[]};
+ const empty=buildReport(data);
+ assert.equal(empty.snapshot,true);
+ assert.equal(empty.fetchedAt,data.fetchedAt);
+ assert.deepEqual(empty.languageStats,[]);
+ assert.equal(empty.prSample.total,0);
+ assert.equal(empty.issueSample.count,0);
+ assert.equal(empty.activity.length,90);
+ assert.ok(empty.activity.every(day=>day.count===0));
+ assert.ok(empty.rootDocumentation.every(item=>!item.match));
+ const endpoints={languages:'languageStats',pulls:'prSample',issues:'issueSample',commits:'activity',tree:'rootDocumentation'};
+ for(const [key,field] of Object.entries(endpoints)){
+  assert.equal(empty.availability[key],true);
+  const failed=buildReport({...data,[key]:null,errors:{[key]:'Unavailable'}});
+  assert.equal(failed.availability[key],false);
+  assert.equal(failed[field],null);
+  assert.equal(failed.unavailable[key],'Unavailable');
+  assert.equal(buildReport({...data,[key]:undefined})[field],null);
+  assert.equal(buildReport({...data,errors:{[key]:'Failed'}})[field],null);
+ }
+});
+
+test('report exports only summaries and preserves live metadata',()=>{
+ const data={meta:{full_name:'demo/repo',stargazers_count:0},snapshot:false,fetchedAt:'2026-12-31T12:00:00Z',
+  commits:[{commit:{message:'private marker',author:{date:'2026-12-31T00:00:00Z'}}}],
+  issues:[{title:'private marker',body:'private marker'}],pulls:[],tree:[{name:'README.md',content:'private marker'}],
+  languages:{JavaScript:10},sources:{'app.js':'private marker'},errors:{releases:'Unavailable'}};
+ const report=buildReport(data);
+ assert.equal(report.snapshot,false);
+ assert.equal(report.fetchedAt,data.fetchedAt);
+ assert.equal(report.counts.stars,0);
+ assert.equal(report.activity.at(-1).count,1);
+ assert.equal(report.rootDocumentation[0].match,true);
+ assert.deepEqual(report.unavailable,{releases:'Unavailable'});
+ assert.doesNotMatch(JSON.stringify(report),/private marker/);
+});
 test('valid repo input',()=>{assert.equal(parseRepo('https://github.com/vitejs/vite/'),'vitejs/vite');assert.equal(parseRepo('owner/my.repo.git'),'owner/my.repo')});
 test('reject malformed and spoofed URLs',()=>{for(const v of ['https://evil.com/a/b','https://github.com.evil.com/a/b','github.com/a/b/issues','a/..','a/b/c','https://github.com/a/b?x=1','https://evil@github.com/a/b'])assert.throws(()=>parseRepo(v))});
 test('safe rendering',()=>{assert.equal(esc('<img onerror="x">'),'&lt;img onerror=&quot;x&quot;&gt;');assert.equal(safeLink('javascript:alert(1)'),'#');assert.equal(safeLink('https://github.com/a/b'),'https://github.com/a/b')});

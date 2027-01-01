@@ -56,6 +56,20 @@ Only setup needs downloads. The test serves local files through Playwright reque
 
 Expect a success line at 1200 px and 390 px. An uncaught page exception, unexpected non-image request or failed check exits nonzero. External images are blocked.
 
+## JSON report
+
+The export identifies the repository and source, records `snapshot` and `fetchedAt`, and includes repository-level `counts`. The `availability` flags describe the five inputs used for summaries.
+
+| Flag | Summary when available |
+| --- | --- |
+| `languages` | `languageStats` lists language byte shares. |
+| `pulls` | `prSample` counts sampled PRs and reports the median close time when calculable. |
+| `issues` | `issueSample` counts sampled open issues, excluding PRs. |
+| `commits` | `activity` gives daily counts for the 90 UTC days ending on the fetch date. |
+| `tree` | `rootDocumentation` checks names in the root listing. |
+
+A false flag means the corresponding summary is `null`. A successful empty response has a true flag and keeps the normal empty summary, such as zero PRs. The `unavailable` map records endpoint errors, including errors for endpoints outside these summaries.
+
 ## Data coverage and limitations
 
 - GitHub public REST API: the browser's unauthenticated requests are rate-limited; failures remain visible. Private repos are unsupported.
