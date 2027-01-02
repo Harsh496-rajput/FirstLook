@@ -1,8 +1,8 @@
 import {activityChart} from './activity-chart.js';
 import {bindAdvanced,isAdvanced,startAdvanced,renderAdvanced,wireAdvanced} from './advanced.js';
-import {buildReport,parseRepo,asList,compact,dateOf,esc,safeLink,daySeries,prStats,issueStats,isStarter,selectSampleIssues,languageStats,rootChecks,releaseCadence} from './model.js';
+import {buildReport,parseRepo,asList,compact,dateOf,esc,safeLink,daySeries,prStats,issueStats,isStarter,selectSampleIssues,selectSamplePulls,languageStats,rootChecks,releaseCadence} from './model.js';
 const $=q=>document.querySelector(q),$$=q=>[...document.querySelectorAll(q)];
-let data=null,view='overview',filter='all',issueQuery='',activityPeriod=30,controller=null,treePath='',treeItems=[],folderRequest=null;
+let data=null,view='overview',filter='all',issueQuery='',pullStatus='all',activityPeriod=30,controller=null,treePath='',treeItems=[],folderRequest=null;
 const cache=new Map(),views={overview:'Overview',tour:'Codebase Tour',impact:'Change Impact',memory:'Project Memory',activity:'Activity',people:'Contributors',work:'Issues & PRs',files:'Structure',releases:'Releases',contribute:'Contribution map'};
 const paths={languages:'/languages',commits:'/commits?per_page=100',contributors:'/contributors?per_page=30',issues:'/issues?state=open&per_page=50',pulls:'/pulls?state=all&per_page=30',releases:'/releases?per_page=10',tree:'/contents',starter:'/issues?state=open&labels=good%20first%20issue&per_page=25'};
 const colors=['#b7e985','#85b8e4','#dab679','#a9a1e6','#e68e79','#7cb9a6','#d7c8a9','#80929a'];
@@ -46,7 +46,7 @@ function renderHero(){
 }
 function switchView(name){
  if(!views[name])return;
- view=name;filter='all';issueQuery='';$('#crumb').textContent=views[name];$('#mobileNav').value=name;
+ view=name;filter='all';issueQuery='';pullStatus='all';$('#crumb').textContent=views[name];$('#mobileNav').value=name;
  $$('.nav').forEach(b=>{
   const current=b.dataset.view===name;
   b.classList.toggle('active',current);
@@ -80,6 +80,10 @@ function heatmap(){
 }
 $('#view').addEventListener('change',e=>{
  if(e.target.name==='activityDay')$('#activityCount').textContent=e.target.title;
+ if(e.target.id==='pullStatus'){
+  pullStatus=e.target.value;
+  $('#pullResults').innerHTML=sampledPullResults();
+ }
 });
 function commitTable(n=10){const a=asList(data.commits).slice(0,n);if(!a.length)return empty(fallback('commits'));return table(['Commit','Author','Date'],a.map(c=>'<tr><td>'+anchor(c.html_url,String(c.commit?.message||'Commit').split('\n')[0].slice(0,140))+'<span class="muted mono">'+esc(c.sha?.slice(0,7))+'</span></td><td>'+esc(c.author?.login||c.commit?.author?.name||'Unknown')+'</td><td class="num">'+esc(dateOf(c.commit?.author?.date))+'</td></tr>'))}
 function contributorRows(n=8){const a=asList(data.contributors).slice(0,n);if(!a.length)return empty(fallback('contributors'));const max=Math.max(1,...a.map(c=>c.contributions||0));return a.map(c=>'<div class="row">'+avatar(c.avatar_url,c.login)+'<div style="flex:1;min-width:0">'+anchor(c.html_url,c.login||'Unknown')+'<div class="progress-track"><span style="width:'+Math.min(100,100*(c.contributions||0)/max)+'%"></span></div></div><span class="right">'+formatNumber(c.contributions)+'</span></div>').join('')}
@@ -88,17 +92,24 @@ function rootChecklist(){if(data.tree===null)return empty(fallback('tree'));retu
 function renderActivity(){const a=asList(data.commits);return '<div class="section-title"><h2>Commit activity</h2><div class="filters"><button data-period="7" class="'+(activityPeriod===7?'active':'')+'">7 days</button><button data-period="30" class="'+(activityPeriod===30?'active':'')+'">30 days</button><button data-period="90" class="'+(activityPeriod===90?'active':'')+'">90 days</button></div></div>'+section('Activity distribution','UTC days · '+a.length+' latest commits',activityChart(data.commits,activityPeriod,data.fetchedAt))+'<div style="height:14px"></div>'+section('Activity calendar','90-day sampled commit heatmap',heatmap())+'<div style="height:14px"></div>'+section('Commit history','Up to 100 latest default-branch commits',commitTable(100))}
 function renderPeople(){const a=asList(data.contributors),counts=new Map();asList(data.commits).forEach(c=>{const n=c.author?.login||c.commit?.author?.name||'Unknown';counts.set(n,(counts.get(n)||0)+1)});const top=[...counts].sort((a,b)=>b[1]-a[1]);return '<div class="section-title"><h2>Contributors</h2><span class="pill">Sampled data</span></div><div class="columns equal">'+section('Leading contributors','GitHub-reported contribution counts; up to 30',contributorRows(30))+section('Recent commit authors','Last '+asList(data.commits).length+' commits',top.length?top.slice(0,20).map(([n,v])=>'<div class="row"><span>'+esc(n)+'</span><span class="right">'+v+' commits</span></div>').join(''):empty('No recent commit authors.'))+'</div><div class="callout">Contributor totals are the GitHub endpoint’s counts, not a verified measure of individual productivity. Bots, merge behavior and commit attribution can affect them.</div>'}
 function issueTable(items){return items.length?table(['Issue','Labels','Updated'],items.map(i=>'<tr><td>'+anchor(i.html_url,'#'+i.number+' '+String(i.title||'').slice(0,150))+'<span class="muted">'+esc(i.user?.login||'')+(i.assignees?.length?' · assigned':' · unassigned')+'</span></td><td>'+asList(i.labels).slice(0,4).map(l=>'<span class="chip '+(isStarter({labels:[l]})?'good':'')+'">'+esc(l.name||l)+'</span>').join('')+'</td><td class="num">'+esc(dateOf(i.updated_at))+'</td></tr>')):empty('No matching issues in this sample.')}
-function prTable(items){return items.length?table(['Pull request','Status','Updated'],items.map(p=>'<tr><td>'+anchor(p.html_url,'#'+p.number+' '+String(p.title||'').slice(0,150))+'<span class="muted">'+esc(p.user?.login||'')+'</span></td><td><span class="chip '+(p.merged_at?'good':'')+'">'+esc(p.merged_at?'Merged':p.draft?'Draft':p.state)+'</span></td><td class="num">'+esc(dateOf(p.updated_at))+'</td></tr>')):empty('No matching pull requests in this sample.')}
+function prTable(items){return items.length?table(['Pull request','Status','Updated'],items.map(p=>'<tr><td>'+anchor(p.html_url,'#'+p.number+' '+String(p.title||'').slice(0,150))+'<span class="muted">'+esc(p.user?.login||'')+'</span></td><td><span class="chip '+(p.merged_at?'good':'')+'">'+esc(p.merged_at?'Merged':p.state==='open'&&p.draft?'Draft':p.state)+'</span></td><td class="num">'+esc(dateOf(p.updated_at))+'</td></tr>')):empty('No matching pull requests in this sample.')}
 function sampledIssueResults(){
  return data.issues===null?empty(fallback('issues')):issueTable(selectSampleIssues(data.issues,filter,issueQuery));
+}
+function sampledPullResults(){
+ return prTable(selectSamplePulls(data.pulls,pullStatus));
 }
 function renderWork(){
  const st=issueStats(data.issues),prs=asList(data.pulls),stats=prStats(prs);
  const filterButtons=['all','starter','unassigned'].map(k=>'<button class="'+(filter===k?'active':'')+'" data-filter="'+k+'">'+({all:'All issues',starter:'Starter labels',unassigned:'Unassigned'}[k])+'</button>').join('');
  const search='<div class="adv-form"><input id="issueSearch" type="search" aria-label="Search sampled issues by title or number" placeholder="Search sample by title or #123" value="'+esc(issueQuery)+'"></div>';
+ const pullOptions={all:'All pull requests',open:'Open',merged:'Merged','closed-unmerged':'Closed without merge'};
+ const pullFilter='<div class="filters"><label for="pullStatus">Pull request status</label><select id="pullStatus" aria-controls="pullResults">'+
+  Object.entries(pullOptions).map(([value,label])=>'<option value="'+value+'"'+(value===pullStatus?' selected':'')+'>'+label+'</option>').join('')+'</select></div>';
+ const pullPanel=data.pulls===null?empty(fallback('pulls')):pullFilter+'<div id="pullResults">'+sampledPullResults()+'</div>';
  return '<div class="section-title"><h2>Issue & PR health</h2><span class="pill">Bounded sample</span></div><div class="grid">'+metric('Open issue sample',st.count,'Excludes pull requests')+metric('Starter-labelled',st.starter,'In issue sample')+metric('Open PRs',stats.open,'In latest '+stats.total+' PRs')+metric('Median close time',stats.medianDays===null?'—':stats.medianDays.toFixed(1)+'d','Closed PR sample · incl. merged')+'</div>'+
   section('Open issues','Latest 50 mixed issue/PR records, filtered to issues','<div class="filters">'+filterButtons+'</div>'+search+'<div id="issueResults">'+sampledIssueResults()+'</div>')+
-  '<div style="height:14px"></div>'+section('Pull requests','Latest 30 records, open and closed',prTable(prs));
+  '<div style="height:14px"></div>'+section('Pull requests','Latest 30 records, open and closed',pullPanel);
 }
 function renderReleases(){
  const a=asList(data.releases);

@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {buildReport,parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,languageStats,rootChecks,releaseCadence,compact} from '../dist/model.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {buildReport,parseRepo,esc,safeLink,daySeries,median,prStats,issueStats,selectSampleIssues,selectSamplePulls,languageStats,rootChecks,releaseCadence,compact} from '../dist/model.js';
 test('release cadence sorts stable publication times and uses only adjacent gaps',()=>{
  const releases=[
   {published_at:'2026-12-18T00:00:00Z'},
@@ -82,6 +82,20 @@ test('valid PR durations include zero, fractional days and timezone offsets',()=
  const closed_at='2026-01-01T14:00:00+02:00';
  assert.equal(prStats([{state:'closed',created_at,closed_at}]).medianDays,0.5);
  assert.equal(prStats([{state:'closed',created_at,closed_at:created_at}]).medianDays,0);
+});
+test('sample PR status filters preserve order and keep open drafts with open PRs',()=>{
+ const open={number:7,state:'open'};
+ const draft={number:6,state:'open',draft:true};
+ const merged={number:4,state:'closed',merged_at:'2027-01-01T10:00:00Z'};
+ const closed={number:3,state:'closed',merged_at:null};
+ const closedDraft={number:2,state:'closed',draft:true,merged_at:null};
+ const sample=[open,merged,draft,closed,closedDraft];
+ assert.deepEqual(selectSamplePulls(sample,'all'),[open,merged,draft,closed,closedDraft]);
+ assert.deepEqual(selectSamplePulls(sample,'open'),[open,draft]);
+ assert.deepEqual(selectSamplePulls(sample,'merged'),[merged]);
+ assert.deepEqual(selectSamplePulls(sample,'closed-unmerged'),[closed,closedDraft]);
+ assert.deepEqual(selectSamplePulls([open],'merged'),[]);
+ assert.deepEqual(selectSamplePulls(null,'all'),[]);
 });
 test('issues exclude PRs',()=>{const v=issueStats([{labels:[{name:'good first issue'}],assignees:[]},{pull_request:{},labels:[]}]);assert.deepEqual(v,{count:1,starter:1,unassigned:1})});
 test('sample issue search combines titles and issue numbers with the existing filters',()=>{
