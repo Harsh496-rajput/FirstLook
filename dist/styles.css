@@ -16,3 +16,5 @@ html[data-theme=light]{color-scheme:light;--bg:#f5f7f3;--side:#eef1eb;--card:#ff
 .chart-details summary{cursor:pointer}
 .chart-details summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .chart-details .table{min-width:0;margin-top:8px}
+.crumbPath .button{font:inherit;padding:4px 7px;min-height:24px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.crumbPath [aria-current]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}

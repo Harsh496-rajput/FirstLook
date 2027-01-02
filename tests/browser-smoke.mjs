@@ -130,12 +130,70 @@ async function check(browser,width,mobile){
   await page.getByRole('button',{name:'Parent folder'}).click();
   assert.equal(await page.locator('.crumbPath').textContent(),'demo/folders-b/');
   await page.getByRole('button',{name:'src',exact:true}).waitFor();
+
+  const crumbsRepo=api+'demo/breadcrumbs';
+  const contents=crumbsRepo+'/contents';
+  const featureName='features & tools '+'x'.repeat(72);
+  const nested='src/'+featureName,nestedUrl=contents+'/src/features%20%26%20tools%20'+'x'.repeat(72);
+  const seen=[];
+  let finishFailure,failNextAncestor=false;
+  const failedAncestor=new Promise(resolve=>{finishFailure=resolve});
+  const folder=(name,path)=>({type:'dir',name,path});
+  await page.route(/^https:\/\/api\.github\.com\/repos\/demo\/breadcrumbs(?:\/|$)/,async route=>{
+   const url=route.request().url();
+   if(url===crumbsRepo)return route.fulfill({json:{...snapshot,name:'breadcrumbs',full_name:'demo/breadcrumbs'}});
+   if(url===contents)return route.fulfill({json:[folder('src','src')]});
+   if(url.startsWith(contents+'/'))seen.push(url);
+   if(url===contents+'/src')return route.fulfill({json:[folder(featureName,nested)]});
+   if(url===nestedUrl)return route.fulfill(failNextAncestor?await failedAncestor:{json:[folder('auth',nested+'/auth')]});
+   if(url===nestedUrl+'/auth')return route.fulfill({json:[{type:'file',name:'login.js',html_url:'https://github.com/demo/breadcrumbs/blob/main/src/login.js'}]});
+   if(url===crumbsRepo+'/languages')return route.fulfill({json:{}});
+   if(url.startsWith(crumbsRepo+'/')&&!url.startsWith(contents+'/'))return route.fulfill({json:[]});
+   return route.fallback();
+  });
+  await page.locator('#repoInput').fill('demo/breadcrumbs');
+  await page.getByRole('button',{name:'Analyze repository'}).click();
+  await page.locator('#status').filter({hasText:'Live GitHub data'}).waitFor();
+  await view('files');
+  const breadcrumbs=page.getByRole('navigation',{name:'Repository folders'});
+  assert.equal(await breadcrumbs.count(),1);
+  const current=breadcrumbs.locator('[aria-current="location"]');
+  async function openNested(){
+   for(const segment of [featureName,'auth'])await page.locator('.row').getByRole('button',{name:segment,exact:true}).click();
+   await page.getByRole('link',{name:'login.js',exact:true}).waitFor();
+   assert.equal(await current.textContent(),'auth');
+   assert(await breadcrumbs.evaluate(nav=>nav.scrollWidth<=nav.clientWidth));
+  }
+  await page.locator('.row').getByRole('button',{name:'src',exact:true}).click();
+  await openNested();
+  assert.deepEqual(seen,[contents+'/src',nestedUrl,nestedUrl+'/auth']);
+  await breadcrumbs.getByRole('button',{name:'src',exact:true}).press('Enter');
+  await page.locator('.row').getByRole('button',{name:featureName,exact:true}).waitFor();
+  assert.equal(await current.textContent(),'src');
+  assert(await current.evaluate(node=>node===document.activeElement));
+  await openNested();
+  failNextAncestor=true;
+  const failedRequest=page.waitForRequest(nestedUrl);
+  await breadcrumbs.getByRole('button',{name:featureName,exact:true}).click();
+  await failedRequest;
+  await page.getByText('Loading directory…',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('link',{name:'login.js',exact:true}).count(),0);
+  finishFailure({status:503,json:{}});
+  await page.locator('#status.error').filter({hasText:'GitHub returned 503'}).waitFor();
+  assert.equal(await current.textContent(),'auth');
+  await page.getByRole('link',{name:'login.js',exact:true}).waitFor();
+  assert(await current.evaluate(node=>node===document.activeElement));
+  const beforeRoot=seen.length;
+  await breadcrumbs.getByRole('button',{name:'demo/breadcrumbs',exact:true}).click();
+  await page.locator('.row').getByRole('button',{name:'src',exact:true}).waitFor();
+  assert.equal(await current.textContent(),'demo/breadcrumbs');
+  assert.equal(seen.length,beforeRoot);
  }finally{
   await page.close();
   assert.deepEqual(errors,[],width+'px page errors: '+errors.join(', '));
   assert.deepEqual(unexpected,[],width+'px unexpected requests: '+unexpected.join(', '));
  }
- console.log(width+'px — Overview, Activity, issue search, Tour, unavailable repository and overlapping folders passed');
+ console.log(width+'px — Overview, Activity, issue search, Tour, overlapping folders and ancestor breadcrumbs passed');
 }
 
 const browser=await chromium.launch();
