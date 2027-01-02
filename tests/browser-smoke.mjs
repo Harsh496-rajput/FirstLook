@@ -7,7 +7,7 @@ const dist=new URL('../dist/',import.meta.url);
 const files=['index.html','styles.css','app.js','model.js','activity-chart.js','advanced.js','intelligence.js','demo.json'];
 const assets=new Map(await Promise.all(files.map(async file=>['/'+file,await readFile(new URL(file,dist))])));
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'};
-const {meta:snapshot,issues}=JSON.parse(assets.get('/demo.json'));
+const {meta:snapshot,issues,pulls}=JSON.parse(assets.get('/demo.json'));
 const origin='https://firstlook.test';
 const api='https://api.github.com/repos/';
 const readme='A short description from the offline Tour fixture.';
@@ -73,6 +73,30 @@ async function check(browser,width,mobile){
   await search.clear();
   assert.equal(await results.count(),sample.length);
 
+  const pullStatus=page.getByRole('combobox',{name:'Pull request status'});
+  const pullResults=page.locator('#pullResults tbody tr');
+  const draftCount=pulls.filter(pull=>pull.state==='open'&&pull.draft).length;
+  assert.equal(await pullStatus.count(),1);
+  assert.equal(await pullResults.count(),pulls.length);
+  await pullStatus.focus();
+  await pullStatus.selectOption('open');
+  assert.equal(await pullResults.count(),pulls.filter(pull=>pull.state==='open').length);
+  assert.equal(await pullResults.getByText('Draft',{exact:true}).count(),draftCount);
+  assert.equal(await pullStatus.evaluate(select=>select===document.activeElement),true);
+  await page.getByRole('button',{name:'Starter labels',exact:true}).click();
+  assert.equal(await pullStatus.inputValue(),'open');
+  await search.fill('no such sampled issue');
+  await pullStatus.selectOption('closed-unmerged');
+  assert.equal(await pullResults.count(),pulls.filter(pull=>pull.state==='closed'&&!pull.merged_at).length);
+  assert.equal(await search.inputValue(),'no such sampled issue');
+  assert.equal(await page.locator('[data-filter].active').getAttribute('data-filter'),'starter');
+  await pullStatus.selectOption('merged');
+  const mergedCount=pulls.filter(pull=>pull.state==='closed'&&pull.merged_at).length;
+  assert.equal(await pullResults.count(),mergedCount);
+  if(!mergedCount)assert.equal(await page.getByText('No matching pull requests in this sample.',{exact:true}).count(),1);
+  await pullStatus.selectOption('all');
+  assert.equal(await pullResults.count(),pulls.length);
+
   await view('tour');
   await page.getByText(readme,{exact:true}).waitFor();
   await view('overview');
@@ -88,6 +112,7 @@ async function check(browser,width,mobile){
   let finishOld,finishNew;
   const oldFolder=new Promise(resolve=>{finishOld=resolve});
   const newFolder=new Promise(resolve=>{finishNew=resolve});
+  const longTitle='Merged '+ 'long title '.repeat(20)+'end';
   await page.route(/^https:\/\/api\.github\.com\/repos\/demo\/folders-[ab](?:\/|$)/,async route=>{
    const url=route.request().url();
    for(const repo of [first,second]){
@@ -96,6 +121,11 @@ async function check(browser,width,mobile){
     if(url===repo+'/contents')return route.fulfill({json:[{type:'dir',name:'src',path:'src'}]});
     if(url===repo+'/contents/src')return route.fulfill(await (repo===first?oldFolder:newFolder));
     if(url===repo+'/languages')return route.fulfill({json:{}});
+    if(repo===first&&url.startsWith(repo+'/pulls?'))return route.fulfill({json:[
+     {number:99,title:longTitle,state:'closed',merged_at:'2027-01-01T00:00:00Z',html_url:'https://github.com/demo/folders-a/pull/99'},
+     {number:98,title:'Closed draft',state:'closed',draft:true,html_url:'https://github.com/demo/folders-a/pull/98'},
+    ]});
+    if(repo===second&&url.startsWith(repo+'/pulls?'))return route.fulfill({status:503,json:{}});
     if(url.startsWith(repo+'/'))return route.fulfill({json:[]});
    }
    return route.fallback();
@@ -130,6 +160,23 @@ async function check(browser,width,mobile){
   await page.getByRole('button',{name:'Parent folder'}).click();
   assert.equal(await page.locator('.crumbPath').textContent(),'demo/folders-b/');
   await page.getByRole('button',{name:'src',exact:true}).waitFor();
+  await view('work');
+  const pullPanel=page.locator('article.panel').filter({has:page.getByRole('heading',{name:'Pull requests',exact:true})});
+  assert.equal(await pullPanel.getByText('Data unavailable for this endpoint.',{exact:true}).count(),1);
+  assert.equal(await pullPanel.getByRole('combobox').count(),0);
+  await page.locator('#repoInput').fill('demo/folders-a');
+  await page.getByRole('button',{name:'Analyze repository'}).click();
+  await page.locator('#status').filter({hasText:'cached for 5 minutes'}).waitFor();
+  await view('work');
+  assert.equal(await pullStatus.inputValue(),'all');
+  await pullStatus.selectOption('merged');
+  assert.equal(await pullResults.locator('a').textContent(),'#99 '+longTitle.slice(0,150));
+  await pullStatus.selectOption('closed-unmerged');
+  assert.equal(await pullResults.getByText('closed',{exact:true}).count(),1);
+  assert.equal(await pullResults.getByText('Draft',{exact:true}).count(),0);
+  await pullStatus.selectOption('open');
+  assert.equal(await pullResults.count(),0);
+  assert.equal(await pullPanel.getByText('No matching pull requests in this sample.',{exact:true}).count(),1);
 
   const crumbsRepo=api+'demo/breadcrumbs';
   const contents=crumbsRepo+'/contents';
@@ -193,7 +240,7 @@ async function check(browser,width,mobile){
   assert.deepEqual(errors,[],width+'px page errors: '+errors.join(', '));
   assert.deepEqual(unexpected,[],width+'px unexpected requests: '+unexpected.join(', '));
  }
- console.log(width+'px — Overview, Activity, issue search, Tour, overlapping folders and ancestor breadcrumbs passed');
+ console.log(width+'px — Overview, Activity, work filters, Tour, partial API, overlapping folders and ancestor breadcrumbs passed');
 }
 
 const browser=await chromium.launch();

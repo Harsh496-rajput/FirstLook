@@ -42,6 +42,13 @@ export function prStats(pulls){
  const times=closed.map(p=>(parseIsoTime(p.closed_at)-parseIsoTime(p.created_at))/86400000).filter(v=>v>=0);
  return{total:a.length,closed:closed.length,merged:merged.length,open:a.filter(p=>p.state==='open').length,medianDays:median(times)};
 }
+export function selectSamplePulls(pulls,status){
+ const sample=asList(pulls);
+ if(status==='open')return sample.filter(pull=>pull.state==='open');
+ if(status==='merged')return sample.filter(pull=>pull.state==='closed'&&pull.merged_at);
+ if(status==='closed-unmerged')return sample.filter(pull=>pull.state==='closed'&&!pull.merged_at);
+ return sample;
+}
 export function releaseCadence(releases){
  const times=asList(releases).filter(release=>release&&!release.draft&&!release.prerelease)
   .map(release=>parseIsoTime(release.published_at)).filter(Number.isFinite).sort((a,b)=>a-b);
