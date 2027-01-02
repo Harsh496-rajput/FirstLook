@@ -25,7 +25,7 @@ export function daySeries(commits,days=30,reference=new Date()){
  const today=new Date(reference);today.setUTCHours(0,0,0,0);const start=new Date(today);start.setUTCDate(today.getUTCDate()-days+1);
  const bins=Array.from({length:days},(_,i)=>{const day=new Date(start);day.setUTCDate(start.getUTCDate()+i);return{date:day.toISOString().slice(0,10),count:0}});
  const map=new Map(bins.map(b=>[b.date,b]));
- for(const c of asList(commits)){const v=c.commit?.author?.date||c.commit?.committer?.date,day=typeof v==='string'?v.slice(0,10):'';if(map.has(day))map.get(day).count++}
+ for(const c of asList(commits)){const v=c.commit?.author?.date||c.commit?.committer?.date;if(!v)continue;const d=new Date(v);if(Number.isNaN(d.valueOf()))continue;const day=d.toISOString().slice(0,10);if(map.has(day))map.get(day).count++}
  return bins;
 }
 export function median(values){const a=values.filter(Number.isFinite).sort((a,b)=>a-b);if(!a.length)return null;return(a[Math.floor((a.length-1)/2)]+a[Math.ceil((a.length-1)/2)])/2}
