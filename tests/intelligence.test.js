@@ -30,6 +30,53 @@ test('readme summary excludes headings inside backtick and tilde fences',()=>{
  assert.ok(!r.headings.includes('fake tilde heading'));
 });
 test('manifest evidence and no execution',()=>{const m=readManifest(JSON.stringify({main:'src/index.ts',scripts:{test:'node --test'},dependencies:{express:'1'}}));assert.deepEqual(m.entry,['src/index.ts']);assert.deepEqual(m.scripts,['test']);assert.deepEqual(m.dependencies,['express'])});
+test('Go manifest evidence keeps module, language version and declared requirements',()=>{
+ const source=[
+  'module "example.test/cloud/agent" // comment',
+  'go 1.24.2',
+  'require example.test/one v1.0.0',
+  'require (',
+  '  `example.test/two/v2` v2.1.0 // indirect',
+  '  example.test/three v0.0.0-20270101100000-abcdef123456',
+  ')',
+  'exclude example.test/ignored v1.0.0',
+  'replace (',
+  '  example.test/four v1.0.0 => ../four',
+  ')',
+  'toolchain go1.25.0',
+ ].join('\r\n');
+ assert.deepEqual(readManifest(source,'internal/service/go.mod'),{
+  name:'example.test/cloud/agent',goVersion:'1.24.2',dependencies:['example.test/one','example.test/two/v2','example.test/three']
+ });
+ assert.deepEqual(readManifest('module example.test/sample','go.mod'),{name:'example.test/sample',goVersion:null,dependencies:[]});
+ assert.equal(readManifest(source,'internal/service/tools.mod'),null);
+ assert.equal(readManifest(source,'internal/service/other-go.mod'),null);
+});
+test('malformed Go declarations do not produce manifest claims',()=>{
+ for(const invalid of [
+  'go 1.24',
+  'module "bad path"',
+  'module example.test/a\nmodule example.test/b',
+  'module example.test/a\ngo unknown',
+  'module example.test/a\nrequire (\n example.test/b v1.0.0',
+  'module example.test/a\nrequire example.test/b',
+ ])assert.equal(readManifest(invalid,'go.mod'),null,invalid);
+});
+test('Go manifest scan uses its exact name and the existing size and request bounds',()=>{
+ const make=(path,size=100)=>({path,type:'blob',size});
+ const candidates=files.concat(make('service/go.mod'),make('go.mod'),make('vendor/other/go.mod'),make('another.mod'));
+ assert.equal(isScannable(make('service/go.mod')),true);
+ for(const file of [make('another.mod'),make('other-go.mod'),make('vendor/other/go.mod'),make('go.mod',130001)]){
+  assert.equal(isScannable(file),false);
+ }
+ const picked=pickScanFiles(candidates,12);
+ assert(picked.includes('package.json'));
+ assert(picked.includes('go.mod'));
+ assert(!picked.includes('service/go.mod'));
+ assert(pickScanFiles(candidates.filter(file=>file.path!=='go.mod'),12).includes('service/go.mod'));
+ assert(picked.length<=12);
+ assert.equal(pickScanFiles(candidates,2).length,2);
+});
 test('relative references resolve actual tree paths',()=>{const p=cleanTree(files).map(f=>f.path);const x=staticReferences("import {foo} from './service.js';\nconst x = require('./util');\nimport x from 'external';",'src/index.ts',p);assert.deepEqual(x.map(v=>v.target),['src/service.ts','src/util.ts']);assert.equal(x[0].line,1)});
 test('impact has outbound, incoming and plausible tests',()=>{const sources={'src/index.ts':"import './service';",'src/service.ts':"import './util';"};const v=impactFor('src/service.ts',cleanTree(files),sources);assert.equal(v.inbound[0].source,'src/index.ts');assert.equal(v.outbound[0].target,'src/util.ts');assert.ok(v.related.includes('src/service.test.ts'));assert.equal(v.checked,2);assert.ok(peerCandidates('src/service.ts',files).includes('src/index.ts'))});
 test('commit classifications',()=>{assert.equal(classifyCommit('feat(core): add caching'),'Feature');assert.equal(classifyCommit('fix!: regression'),'Fix');assert.equal(classifyCommit('update docs'),'Docs');assert.equal(classifyCommit('misc'),'Other')});
