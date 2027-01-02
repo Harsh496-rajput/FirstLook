@@ -4,7 +4,7 @@ const GENERATED=/(?:^|\/)(?:node_modules|vendor|coverage|build|dist|\.next|\.git
 const SENSITIVE=/(?:^|\/)(?:\.env(?:\..*)?|id_rsa|id_ed25519|credentials(?:\.[^/]*)?|secrets?(?:\.[^/]*)?)(?:\/|$)|\.(?:pem|key|p12|pfx)$/i;
 export const basename=p=>p.split('/').at(-1);
 export const dirname=p=>p.split('/').slice(0,-1).join('/');
-export function isScannable(f){return f?.type==='blob'&&f.size<=130000&&SRC.test(f.path)&&!GENERATED.test(f.path)&&!SENSITIVE.test(f.path)}
+export function isScannable(f){return f?.type==='blob'&&typeof f.path==='string'&&f.size<=130000&&(SRC.test(f.path)||basename(f.path)==='go.mod')&&!GENERATED.test(f.path)&&!SENSITIVE.test(f.path)}
 export function cleanTree(tree){return (Array.isArray(tree)?tree:[]).filter(f=>f&&typeof f.path==='string'&&f.path.length<=600&&!GENERATED.test(f.path)&&!SENSITIVE.test(f.path)).slice(0,12000)}
 export function roleFor(p){
  const n=basename(p).toLowerCase(),l=p.toLowerCase();
@@ -36,7 +36,14 @@ export function pickScanFiles(files,limit=12){
  const priority=['Documentation','Build & configuration','Entry points','API & routes','Core logic & services','Data & storage','Auth & middleware','UI & presentation','Tests'];
  const result=[],seen=new Set();
  const add=f=>{if(f&&!seen.has(f.path)&&result.length<limit){seen.add(f.path);result.push(f.path)}};
- for(const role of priority){const sorted=candidates.filter(f=>roleFor(f.path)===role).sort((a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path));if(role==='Documentation')add(sorted.find(f=>/^readme/i.test(basename(f.path)))||sorted[0]);else if(role==='Build & configuration')add(sorted.find(f=>f.path==='package.json'||f.path==='pyproject.toml'||f.path==='go.mod')||sorted[0]);else add(sorted[0])}
+ const byDepth=(a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path);
+ for(const role of priority){
+  const sorted=candidates.filter(f=>basename(f.path)!=='go.mod'&&roleFor(f.path)===role).sort(byDepth);
+  if(role==='Documentation')add(sorted.find(f=>/^readme/i.test(basename(f.path)))||sorted[0]);
+  else if(role==='Build & configuration')add(sorted.find(f=>f.path==='package.json'||f.path==='pyproject.toml')||sorted[0]);
+  else add(sorted[0]);
+ }
+ add(candidates.filter(f=>basename(f.path)==='go.mod').sort(byDepth)[0]);
  for(const f of candidates.slice().sort((a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path)))if(roleFor(f.path)==='Entry points')add(f);
  for(const f of candidates.slice().sort((a,b)=>a.path.split('/').length-b.path.split('/').length||a.path.localeCompare(b.path)))if(/\.[cm]?[jt]sx?$|\.py$|\.go$|\.rs$/i.test(f.path))add(f);
  return result;
@@ -93,7 +100,45 @@ export function documentedFlow(text){
  if(current?.lines.length)sections.push(current);
  return sections.slice(0,3)
 }
+function readGoManifest(text){
+ let name=null,goVersion=null,block=null;
+ const dependencies=new Set();
+ const unwrap=value=>(value||'').replace(/^(["`])([^"`]*)\1$/,'$2');
+ const modulePath=/^[a-z\d._~-]+(?:\/[a-z\d._~-]+)*$/i;
+ const moduleVersion=/^v\d+\.\d+\.\d+(?:[-+][a-z\d.+-]+)?$/i;
+ for(const raw of text.split(/\r?\n/)){
+  const line=raw.replace(/\/\/.*$/,'').trim();
+  if(!line)continue;
+  if(line===')'){
+   if(!block)return null;
+   block=null;
+   continue;
+  }
+  const opening=line.match(/^([a-z][a-z\d]*)\s*\($/);
+  if(opening){
+   if(block||opening[1]==='module'||opening[1]==='go')return null;
+   block=opening[1];
+   continue;
+  }
+  const fields=line.split(/\s+/);
+  const directive=block||fields.shift();
+  const value=unwrap(fields[0]);
+  if(directive==='module'){
+   if(name!==null||fields.length!==1||!modulePath.test(value))return null;
+   name=value;
+  }else if(directive==='go'){
+   if(goVersion!==null||fields.length!==1||!/^\d+\.\d+(?:\.\d+)?(?:(?:beta|rc)\d+)?$/.test(value))return null;
+   goVersion=value;
+  }else if(directive==='require'){
+   if(fields.length!==2||!modulePath.test(value)||!moduleVersion.test(unwrap(fields[1])))return null;
+   if(dependencies.size<24)dependencies.add(value);
+  }
+ }
+ return name&&!block?{name,goVersion,dependencies:[...dependencies]}:null;
+}
 export function readManifest(text,filename='package.json'){
+ if(typeof filename!=='string')return null;
+ if(basename(filename)==='go.mod')return typeof text==='string'?readGoManifest(text):null;
  if(!text||!filename.endsWith('package.json'))return null;
  try{const m=JSON.parse(text);return{entry:[m.main,m.module,m.types,typeof m.exports==='string'?m.exports:null].filter(x=>typeof x==='string'),scripts:Object.entries(m.scripts||{}).filter(([k,v])=>typeof v==='string').slice(0,12).map(([k])=>k),dependencies:Object.keys({...m.dependencies,...m.devDependencies}).slice(0,24),name:typeof m.name==='string'?m.name:null}}catch{return null}
 }

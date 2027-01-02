@@ -11,6 +11,13 @@ const {meta:snapshot,issues,pulls}=JSON.parse(assets.get('/demo.json'));
 const origin='https://firstlook.test';
 const api='https://api.github.com/repos/';
 const readme='A short description from the offline Tour fixture.';
+const goModule='example.test/'+ 'long-service-'.repeat(7)+'module';
+const tourSources={
+ 'README.md':readme,
+ 'package.json':'{"name":"offline-js-package","scripts":{"test":"node --test"}}',
+ 'go.mod':'module '+goModule+'\n\ngo 1.24.2\nrequire (\n  example.test/mod/v2 v2.0.0 // indirect\n)\n',
+ 'extra.mod':'module ignored.test/other',
+};
 
 async function respond(route,unexpected){
  const request=route.request(),url=new URL(request.url());
@@ -22,10 +29,10 @@ async function respond(route,unexpected){
   if(request.resourceType()==='image')return route.abort();
   const repo=api+snapshot.full_name;
   if(url.href===repo+'/git/trees/'+encodeURIComponent(snapshot.default_branch)+'?recursive=1'){
-   return route.fulfill({json:{tree:[{type:'blob',path:'README.md',size:readme.length,sha:'fixture'}]}});
+   return route.fulfill({json:{tree:Object.entries(tourSources).map(([path,source])=>({type:'blob',path,size:source.length,sha:path}))}});
   }
-  if(url.href===repo+'/git/blobs/fixture'){
-   return route.fulfill({json:{encoding:'base64',content:Buffer.from(readme).toString('base64')}});
+  for(const path of ['README.md','package.json','go.mod']){
+   if(url.href===repo+'/git/blobs/'+path)return route.fulfill({json:{encoding:'base64',content:Buffer.from(tourSources[path]).toString('base64')}});
   }
   if(url.href===api+'demo/unavailable')return route.fulfill({status:404,json:{}});
  }
@@ -99,6 +106,14 @@ async function check(browser,width,mobile){
 
   await view('tour');
   await page.getByText(readme,{exact:true}).waitFor();
+  const buildPanel=page.locator('article.panel').filter({has:page.getByRole('heading',{name:'Build & run signals',exact:true})});
+  await buildPanel.getByText('Declared package: offline-js-package',{exact:true}).waitFor();
+  await buildPanel.getByText('Declared Go module: '+goModule,{exact:true}).waitFor();
+  await buildPanel.getByText('Go version: 1.24.2',{exact:true}).waitFor();
+  await buildPanel.getByText('example.test/mod/v2',{exact:true}).waitFor();
+  assert.equal(await buildPanel.getByRole('link',{name:'go.mod',exact:true}).getAttribute('href'),snapshot.html_url+'/blob/'+encodeURIComponent(snapshot.default_branch)+'/go.mod');
+  assert(await buildPanel.evaluate(panel=>panel.scrollWidth<=panel.clientWidth));
+  await page.getByText('3/30 source request budget',{exact:false}).waitFor();
   await view('overview');
   await page.locator('[data-quick="tour"]').waitFor();
 
