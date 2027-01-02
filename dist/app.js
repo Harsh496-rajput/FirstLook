@@ -106,12 +106,26 @@ function renderReleases(){
  const summary=cadence.medianDays===null?'':'<p class="source-note">Sample median: '+cadence.medianDays.toFixed(1)+' days between '+cadence.count+' published stable releases.</p>';
  return '<div class="section-title"><h2>Release timeline</h2><span class="pill">Latest '+a.length+'</span></div>'+summary+(a.length?a.map(r=>'<article class="panel list-card"><div class="tagrow"><span class="chip '+(!r.prerelease?'good':'')+'">'+(r.prerelease?'Pre-release':'Release')+'</span><span class="pill">'+esc(r.tag_name)+'</span><small>'+esc(dateOf(r.published_at))+'</small></div><h3>'+anchor(r.html_url,r.name||r.tag_name)+'</h3><p class="subtext text-overflow">'+esc(String(r.body||'No release notes.').replace(/\n/g,' ').slice(0,350))+'</p></article>').join(''):section('Releases','GitHub releases endpoint',empty(fallback('releases'))))
 }
-function renderFiles(){const items=treeItems.slice().sort((a,b)=>(a.type==='dir'?0:1)-(b.type==='dir'?0:1)||a.name.localeCompare(b.name));return '<div class="section-title"><h2>Repository structure</h2><span class="pill">'+esc(data.meta.default_branch)+'</span></div><article class="panel"><div class="panel-title"><div><h3>Browse source</h3><p>Directory contents · click folders to expand</p></div>'+(treePath?'<button class="button" id="treeBack">Parent folder</button>':'')+'</div><div class="crumbPath">'+esc(data.meta.full_name+'/'+treePath)+'</div>'+(folderRequest?empty('Loading directory…'):items.length?items.map(i=>'<div class="row"><span class="folder">'+(i.type==='dir'?'▸':'▤')+'</span>'+(i.type==='dir'?'<button class="button quiet text-overflow" data-folder="'+esc(i.path)+'">'+esc(i.name)+'</button>':anchor(i.html_url,i.name))+'<span class="right">'+esc(i.type==='dir'?'Folder':((i.size||0)/1024).toFixed(1)+' KB')+'</span></div>').join(''):empty('No entries returned.'))+'</article><div style="height:14px"></div>'+section('Root documentation signals','Checks cover only the root directory, not nested community files',rootChecklist())}
-async function browseFolder(path){
+function folderBreadcrumbs(){
+ const segments=[data.meta.full_name,...(treePath?treePath.split('/'):[])];
+ const separator='<span aria-hidden="true">/</span>';
+ const crumbs=segments.map((segment,index)=>{
+  if(index===segments.length-1)return '<span aria-current="location" tabindex="-1">'+esc(segment)+'</span>';
+  const path=segments.slice(1,index+1).join('/');
+  return '<button type="button" class="button quiet" data-folder="'+esc(path)+'" data-folder-ancestor>'+esc(segment)+'</button>';
+ });
+ return '<nav class="crumbPath" aria-label="Repository folders">'+crumbs.join(separator)+(treePath?'':separator)+'</nav>';
+}
+function renderFiles(){const items=treeItems.slice().sort((a,b)=>(a.type==='dir'?0:1)-(b.type==='dir'?0:1)||a.name.localeCompare(b.name));return '<div class="section-title"><h2>Repository structure</h2><span class="pill">'+esc(data.meta.default_branch)+'</span></div><article class="panel"><div class="panel-title"><div><h3>Browse source</h3><p>Directory contents · click folders to expand</p></div>'+(treePath?'<button class="button" id="treeBack">Parent folder</button>':'')+'</div>'+folderBreadcrumbs()+(folderRequest?'<p class="empty" role="status">Loading directory…</p>':items.length?items.map(i=>'<div class="row"><span class="folder">'+(i.type==='dir'?'▸':'▤')+'</span>'+(i.type==='dir'?'<button class="button quiet text-overflow" data-folder="'+esc(i.path)+'">'+esc(i.name)+'</button>':anchor(i.html_url,i.name))+'<span class="right">'+esc(i.type==='dir'?'Folder':((i.size||0)/1024).toFixed(1)+' KB')+'</span></div>').join(''):empty('No entries returned.'))+'</article><div style="height:14px"></div>'+section('Root documentation signals','Checks cover only the root directory, not nested community files',rootChecklist())}
+async function browseFolder(path,fromBreadcrumb=false){
  if(folderRequest||!data)return;
+ function renderDirectory(){
+  render();
+  if(fromBreadcrumb)$('.crumbPath [aria-current="location"]')?.focus({preventScroll:true});
+ }
  const current=data,request=new AbortController();
  folderRequest=request;
- render();
+ renderDirectory();
  try{
   const value=path?await api(current.meta.full_name+'/contents/'+path.split('/').map(encodeURIComponent).join('/'),request.signal):current.tree;
   if(folderRequest!==request)return;
@@ -122,12 +136,12 @@ async function browseFolder(path){
  }finally{
   if(folderRequest===request){
    folderRequest=null;
-   render();
+   renderDirectory();
   }
  }
 }
 function renderContribute(){const list=[...asList(data.starter),...asList(data.issues).filter(isStarter)].filter(i=>!i.pull_request).filter((i,n,a)=>a.findIndex(x=>x.number===i.number)===n);return '<div class="section-title"><h2>Contribution map</h2><span class="pill">Read-only guidance</span></div><div class="callout">Start with repository rules and a reproducible issue. Advanced contributors can use activity patterns, recent PR decisions and release history to find an appropriate area of work.</div><div class="columns equal">'+section('Repository onboarding','Root-level community signals',rootChecklist())+section('Engineering entry points','Check upstream before sending work','<div class="row">'+anchor(data.meta.html_url+'/issues','Review existing issues')+'</div><div class="row">'+anchor(data.meta.html_url+'/pulls','Inspect open pull requests')+'</div><div class="row">'+anchor(data.meta.html_url+'/actions','Check public CI workflows')+'</div><div class="row">'+anchor(data.meta.html_url+'/discussions','Explore discussions (if enabled)')+'</div>')+'</div>'+section('Starter-labelled issues','Good first issue / help wanted labels found in sampled data',list.length?issueTable(list):empty('No starter-labelled issues found in this sample. Check the repository’s issue tracker for its full backlog.'))+'<p class="source-note">This tool does not assign issues or rate maintainers. Always follow the repository’s contribution policy.</p>'}
-function render(){if(!data)return;if(isAdvanced(view)){$('#view').innerHTML=renderAdvanced(data,view);wireAdvanced(data,view,switchView);return}$('#view').innerHTML=({overview:renderOverview,activity:renderActivity,people:renderPeople,work:renderWork,files:renderFiles,releases:renderReleases,contribute:renderContribute}[view])();$$('[data-quick]').forEach(b=>b.onclick=()=>switchView(b.dataset.quick));$$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});$$('[data-period]').forEach(b=>b.onclick=()=>setActivityPeriod(b));$$('[data-folder]').forEach(b=>b.onclick=()=>browseFolder(b.dataset.folder));$('#treeBack')?.addEventListener('click',()=>browseFolder(treePath.split('/').slice(0,-1).join('/')))}
+function render(){if(!data)return;if(isAdvanced(view)){$('#view').innerHTML=renderAdvanced(data,view);wireAdvanced(data,view,switchView);return}$('#view').innerHTML=({overview:renderOverview,activity:renderActivity,people:renderPeople,work:renderWork,files:renderFiles,releases:renderReleases,contribute:renderContribute}[view])();$$('[data-quick]').forEach(b=>b.onclick=()=>switchView(b.dataset.quick));$$('[data-filter]').forEach(b=>b.onclick=()=>{filter=b.dataset.filter;render()});$$('[data-period]').forEach(b=>b.onclick=()=>setActivityPeriod(b));$$('[data-folder]').forEach(b=>b.onclick=()=>browseFolder(b.dataset.folder,b.hasAttribute('data-folder-ancestor')));$('#treeBack')?.addEventListener('click',()=>browseFolder(treePath.split('/').slice(0,-1).join('/')))}
 $('#view').addEventListener('input',e=>{
  if(e.target.id!=='issueSearch')return;
  issueQuery=e.target.value;
